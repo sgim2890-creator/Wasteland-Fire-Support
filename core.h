@@ -1,0 +1,165 @@
+#pragma once
+#include <windows.h>
+#include <shlobj.h>
+#include <dinput.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <random>
+using U=uint32_t;
+using P=uintptr_t;
+using namespace std;
+struct V{float x{},y{},z{};};
+float dist(V a,V b){return hypot(a.x-b.x,a.y-b.y,a.z-b.z);}
+#ifdef WFS_TEST
+double testOffset{};
+double now(){return GetTickCount64()/1000.+testOffset;}
+#else
+double now(){return GetTickCount64()/1000.;}
+#endif
+struct Config{
+ static bool debugFlag(const char* key,const char* section="Debug",const char* fallback="true"){
+  char value[32]{};
+  GetPrivateProfileStringA(section,key,fallback,value,sizeof value,".\\Data\\F4SE\\Plugins\\WastelandFireSupport.ini");
+  return !_stricmp(value,"true")||!strcmp(value,"1");
+ }
+ bool Enabled=debugFlag("Enabled"),VerboseLogging=debugFlag("VerboseLogging"),ShowNotifications=debugFlag("ShowNotifications");
+ bool BypassKillRequirement=debugFlag("BypassKillRequirement"),BypassCooldown=debugFlag("BypassCooldown"),UnlimitedSupport=debugFlag("UnlimitedSupport");
+ static double read(const char* k,double d,double lo,double hi,const char* section="WFS"){
+  char s[80]{};
+  GetPrivateProfileStringA(section,k,"",s,sizeof s,".\\Data\\F4SE\\Plugins\\WastelandFireSupport.ini");
+  char* e; double v=strtod(s,&e);
+  return *s&&!*e&&isfinite(v)?clamp(v,lo,hi):d;
+ }
+#define SET(n,d,l,h) float n=float(read(#n,d,l,h))
+#define INTSET(n,d,l,h) int n=int(read(#n,d,l,h))
+ INTSET(RequestKey,72,1,254); INTSET(PreviewKey,104,1,254); INTSET(RecoveryKey,35,1,254);
+ INTSET(PingKey,118,1,254); INTSET(TargetKey,105,1,254); INTSET(ChargeKey,107,1,254);
+ INTSET(DryRun,0,0,1); INTSET(Kills,8,1,999);
+ SET(WindowSeconds,180,1,86400); INTSET(MaxCharges,3,1,99); SET(Cooldown,30,0,3600);
+ INTSET(ResetOnDeath,1,0,1); SET(UnitsPerMeter,70,40,100);
+ SET(Minimum,20,10,180); SET(Maximum,180,Minimum,300); SET(Altitude,50,Minimum,Maximum);
+ SET(Speed,35,1,200); SET(Boost,2.5,1,6); SET(MouseMeters,.07,0,1);
+ SET(WheelMeters,8,1,50); SET(Ascent,1,.1,5); SET(Timeout,30,6,120); SET(Slow,.1,.05,1);
+ SET(NoHitTimeout,8,.25,10); float angle=float(read("DownwardAngleDegrees",80,5,89,"Camera"));
+ bool hold95=debugFlag("HoldAt95Percent","Camera","false");
+ bool holdTop=debugFlag("SkipTacticalViewEnter","Camera","false");
+ bool post=debugFlag("EnablePostProcessing","Camera","false");
+ bool fade=debugFlag("EnableScreenFade","Camera","false");
+ bool effects=debugFlag("EnableCameraEffects","Camera","false");
+ INTSET(Shells,8,1,64); SET(Delay,5,1,60); SET(IntervalMin,.35,.1,5); SET(IntervalMax,.65,IntervalMin,8);
+ SET(Radius,15,0,100); INTSET(PlayerDamage,0,0,1); INTSET(FriendlyDamage,0,0,1); SET(SafetyMargin,4,0,50);
+ SET(Volume,.8,0,1); INTSET(Subtitles,1,0,1); INTSET(Overlay,1,0,1); INTSET(Debug,1,0,1);
+ INTSET(Diagnostics,0,0,1); INTSET(Camera,1,0,1); INTSET(TimeScale,1,0,1);
+ INTSET(InputBlock,1,0,1); INTSET(Voice,1,0,1); INTSET(HUD,1,0,1);
+ INTSET(Mouse,1,0,1); INTSET(Raycast,1,0,1);
+ bool spectate=debugFlag("Enabled","Spectator");
+ bool RestoreTimeScaleOnConfirm=debugFlag("RestoreTimeScaleOnConfirm","Spectator");
+ bool AllowCameraMovement=debugFlag("AllowCameraMovement","Spectator");
+ bool AllowCameraZoom=debugFlag("AllowCameraZoom","Spectator");
+ bool AllowEarlyExit=debugFlag("AllowEarlyExit","Spectator");
+ bool AutoReturn=debugFlag("AutoReturn","Spectator");
+ double ReturnDelayAfterLastImpact=read("ReturnDelayAfterLastImpact",2.5,0,180,"Spectator");
+ double MaximumSpectatorTime=read("MaximumSpectatorTime",30.0,1,180,"Spectator");
+ bool EnableImpactShake=debugFlag("EnableImpactShake","Spectator");
+ double ImpactShakeStrength=read("ImpactShakeStrength",0.3,0,3,"Spectator");
+ bool ShowTargetMarker=debugFlag("ShowTargetMarker","Spectator");
+ bool ShowCountdown=debugFlag("ShowCountdown","Spectator");
+ bool AllowTargetNearAllies=debugFlag("AllowTargetNearAllies","FriendlyFire");
+ bool AllowTargetNearCompanions=debugFlag("AllowTargetNearCompanions","FriendlyFire");
+ bool WarnFriendlyNearby=debugFlag("WarnFriendlyNearby","FriendlyFire");
+ bool radioVoice=debugFlag("EnableRadioVoice","Audio");
+ double voiceGap=read("VoiceGapSeconds",.2,0,5,"Audio");
+ Config(){if(!Diagnostics)Camera=InputBlock=TimeScale=Voice=HUD=Mouse=Raycast=1;
+  if(!debugFlag("Enabled","TimeControl"))TimeScale=0;
+  Slow=float(read("TargetingTimeScale",Slow,.01,1,"TimeControl"));
+  RestoreTimeScaleOnConfirm=debugFlag("RestoreOnTargetConfirmation","TimeControl",RestoreTimeScaleOnConfirm?"true":"false");
+  if(!debugFlag("Enabled","Audio"))Voice=0;
+  Volume=float(read("Volume",Volume,0,1,"Audio"));
+  Maximum=max(Maximum,Minimum);
+  Altitude=float(read("HeightMeters",Altitude,10,Maximum,"Camera"));Minimum=min(Minimum,Altitude);
+  Ascent=float(read("TransitionTime",Ascent,.1,5,"Camera"));IntervalMax=max(IntervalMin,IntervalMax);}
+#undef SET
+#undef INTSET
+};
+inline Config* settings;
+#define cfg (*settings)
+constexpr float rad=0.01745329251994f;
+bool finiteVec(V v){return isfinite(v.x)&&isfinite(v.y)&&isfinite(v.z);}
+float dotV(V a,V b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+bool unit(V& v){
+ float n=sqrt(dotV(v,v));if(!isfinite(n)||n<.5f||n>1.5f)return false;
+ v.x/=n;v.y/=n;v.z/=n;return true;
+}
+bool facesGround(V v){return unit(v)&&v.z<-.04f&&abs(asinf(clamp(-v.z,-1.f,1.f))/rad-cfg.angle)<3.f;}
+struct Progress{
+ int count{},charges{};
+ double last{},until{};
+ array<pair<U,double>,256> recent{};
+ unsigned cursor{};
+ void expire(double t){if(t-last>cfg.WindowSeconds)count=0;}
+ bool kill(U id,double t){
+  expire(t);
+  if(!id)return false;
+  for(auto& x:recent)if(x.first==id&&t-x.second<60)return false;
+  recent[cursor++%recent.size()]={id,t};last=t;
+  if(++count>=cfg.Kills){charges=min(charges+1,cfg.MaxCharges);count=0;}
+  return true;
+ }
+ bool available(double t)const{
+  return (charges>0||(cfg.Enabled&&cfg.BypassKillRequirement))&&(t>=until||(cfg.Enabled&&cfg.BypassCooldown));
+ }
+} progress;
+struct Observation{
+ V anchor{},eye{},start{};
+ float dx{},dy{},height{};
+ double begin{},last{},good{};
+ void init(V a,V s,double t){*this={a,s,s,0,0,cfg.Altitude,t,t,t};}
+ bool move(double t,int x,int y,bool fast,float mx,float my,float wheel){
+  float dt=float(clamp(t-last,0.,.1));last=t;
+  float u=clamp(float((t-begin)/cfg.Ascent),0.f,cfg.hold95?.95f:1.f);
+  float f=u*u*(3-2*u);
+  if(u>=1&&!cfg.holdTop){
+   float step=dt*cfg.Speed*(fast?cfg.Boost:1)/max(1.f,hypot(float(x),float(y)));
+   dx+=step*x+mx*cfg.MouseMeters;dy+=step*y-my*cfg.MouseMeters;
+
+   height=clamp(height-wheel*cfg.WheelMeters,cfg.Minimum,cfg.Maximum);
+  }
+  V dest{anchor.x+dx*cfg.UnitsPerMeter,anchor.y+dy*cfg.UnitsPerMeter,anchor.z+height*cfg.UnitsPerMeter};
+  eye={lerp(start.x,dest.x,f),lerp(start.y,dest.y,f),lerp(start.z,dest.z,f)};
+  return u>=1;
+ }
+} obs;
+struct Spectator{
+ bool active{};
+ double start{},lastImpact{},returnAt{};
+ float rayZ{};
+ V returnFrom{};
+ bool returning{};
+ void begin(double t){*this={true,t,0,0,obs.eye.z};}
+ float shake(double t)const{
+  double dt=t-lastImpact;
+  if(!active||!lastImpact||!cfg.EnableImpactShake||dt<0||dt>.22)return 0;
+  return float(cfg.ImpactShakeStrength*rad*sin(105*dt)*(1-dt/.22));
+ }
+} view;
+struct Barrage{
+ V center{};
+ int index{},hits{};
+ double next{};
+ bool active{},preview{},warned{};
+ mt19937 rng{U(GetTickCount64())};
+ void arm(V v,double t,bool test){center=v;index=hits=0;next=t+cfg.Delay;active=true;preview=test;warned=false;}
+ float randomFloat(float a,float b){return uniform_real_distribution<float>(a,b)(rng);}
+ V target(){
+  if(!index)return center;
+  float a=randomFloat(0,6.2831853f),r=sqrt(randomFloat(0,1))*cfg.Radius*cfg.UnitsPerMeter;
+  return {center.x+r*cos(a),center.y+r*sin(a),center.z};
+ }
+ void advance(double t,bool hit){
+  hits+=int(hit);active=++index<cfg.Shells;next=t+randomFloat(cfg.IntervalMin,cfg.IntervalMax);
+ }
+} strike;
+

@@ -1,0 +1,458 @@
+#define WFS_TEST
+#include "plugin.cpp"
+alignas(16) BYTE image[0x3400000]{},camBuf[512]{},managerBuf[512]{},cellBuf[256]{},freeBuf[128]{};
+alignas(16) BYTE originalBuf[128]{},rootBuf[0x140]{};
+P wrapper[1],flags[1],oldState=P(originalBuf),vt[17]{};
+U layerData[2]{0,2};
+bool rejectInput{};
+int released{};
+void forceMove(P m,U mask,bool set){auto& f=mem<U>(m,0x120);if(set)f|=mask;else f&=~mask;}
+void forceOther(P m,U mask,bool set){auto& f=mem<U>(m,0x124);if(set)f|=mask;else f&=~mask;}
+void toggle(P c,bool){
+ bool leaving=mem<P>(c,0x28)==P(freeBuf);
+ mem<P>(c,0x28)=leaving?oldState:P(freeBuf);
+ mem<BYTE>(P(freeBuf),0x24)=!leaving;
+ if(leaving)mem<P>(P(managerBuf),0x120)=0;
+ else forceMove(P(managerBuf),3,true);
+}
+void stateChange(P c,P state){mem<P>(c,0x28)=state;}
+bool setEvents(P m,U,U mask,bool enable,int){
+ if(!rejectInput){
+  if(enable)flags[0]|=mask;else flags[0]&=~P(mask);
+  mem<U>(m,0x118)=U(flags[0]);
+ }
+ return true;
+}
+bool newLayer(P,P* result,const char*){*result=P(layerData);return true;}
+U releaseLayer(P){++released;return 1;}
+float setterGain=1;
+void timeChange(P timer,float value,bool){if(timer)value*=setterGain;mem<float>(base+0x2f4ba38)=mem<float>(base+0x2f4ba3c)=value;}
+int nativeCount{},fired{};
+bool shellCell(P tes,P cell,bool flag){return tes==ptr(0x32dd158)&&cell==P(cellBuf)&&!flag;}
+P createShell(ExplosionSpawn* a){
+ alignas(16) static BYTE fake[0x5b0]{};
+ if(!a->attacker||a->attacker!=player()||a->cell!=P(cellBuf)||a->form!=explosion()||
+    a->scale!=1||a->source||!finiteVec(a->position)||excludedUntil.load()<now())return 0;
+ ++fired;return P(fake);
+}
+void rotation(P,float* q){q[0]=.70710678f;q[1]=-.70710678f;q[2]=q[3]=0;}
+void updateCamera(P self,P){mem<V>(self,0x28)={1,2,3};}
+
+
+void notification(const char* text,const char* sound,bool throttle,bool warning){
+ if(text&&strstr(text,"WFS")&&!sound&&!throttle&&!warning)++nativeCount;
+}
+U surface=13,alternate{},picks{},below{};
+void noop(BYTE*){}
+void setRay(BYTE*,V*,V*){}
+P pick(P,BYTE* data){++picks;mem<U>(P(data),0xac)=below&&picks>=4?below:alternate&&mem<U>(P(data),12)==42?alternate:surface;return 1;}
+bool hasHit(BYTE* data){return mem<U>(P(data),0xac)!=0;}
+float fraction(BYTE*){return 0.5f;}
+bool hostileTestTarget{};
+bool neutral(P,P){return hostileTestTarget;}
+__declspec(noinline) P simulated(P r){
+ switch(r){
+ case 0xc7bba0:return P(neutral);
+ case 0x1668e20:return P(forceMove);
+ case 0x1668f20:return P(forceOther);
+ case 0x2cfd20:return P(shellCell);
+ case 0xe25970:return P(createShell);
+ case 0x10223d0:return P(updateCamera);
+ case 0xa37270:return P(notification);
+ case 0xcbbb40:case 0xc1e820:return P(noop);
+ case 0xe23850:return P(setRay);
+ case 0x4cab60:return P(pick);
+ case 0x1878c50:return P(hasHit);
+ case 0x1878c70:return P(fraction);
+ case 0x1027920:return P(toggle);
+ case 0x827dd0:return P(stateChange);
+ case 0x166a620:return P(setEvents);
+ case 0x16688c0:return P(newLayer);
+ case 0x166ad20:return P(releaseLayer);
+ case 0x165bae0:return P(timeChange);
+ default:abort();
+ }
+}
+bool rayTest(){
+ alignas(16) BYTE tes[64]{},grid[64]{};
+ int coord[]{-1,0};P cell=P(cellBuf);
+ mem<P>(base+0x32dd158)=P(tes);mem<P>(P(tes),0x18)=P(grid);
+ mem<U>(P(grid),0x10)=1;mem<P>(P(grid),0x18)=P(&cell);mem<P>(cell,0x50)=P(coord);
+ V target{},eye{-2,100,7000};
+ if(!trace(eye,1,target)||target.z!=-3500||trace(eye,2,target))return false;
+ surface=1;if(!trace(eye,1,target))return false;
+ for(U layer:{2,3,9,10,13,17,26,29,55}){
+  surface=layer;picks=0;if(!trace(eye,1,target)||picks!=1)return false;
+ }
+ for(U layer:{0,8,22,30}){
+  surface=layer;alternate=17;picks=0;
+  if(!trace(eye,1,target)||lastLayer!=17||picks!=2)return false;
+ }
+ alternate=0;
+ for(U layer:{8,11,22,30}){
+  surface=layer;below=17;picks=0;
+  if(!trace(eye,1,target)||lastLayer!=17||firstLayer!=int(layer)||picks!=4)return false;
+ }
+ below=0;surface=22;if(trace(eye,1,target))return false;
+ surface=11;if(trace(eye,1,target))return false;
+ surface=0;if(trace(eye,1,target))return false;
+ surface=17;mem<BYTE>(cell,0x44)=4;
+ return !trace(eye,1,target);
+}
+bool recovery(){
+ base=P(image);
+ P c=P(camBuf),m=P(managerBuf),parent=P(cellBuf);
+ mem<P>(base+0x30e6e58)=c;mem<P>(base+0x30e88b0)=m;
+ mem<P>(c,0x28)=mem<P>(c,0xe0)=oldState;
+ mem<P>(c,0x20)=P(rootBuf);
+ vt[12]=P(noop);
+ for(P s:{oldState,P(freeBuf)}){mem<P>(s)=P(vt);mem<P>(s,0x18)=c;}
+ mem<P>(c,0xf8)=P(freeBuf);mem<U>(P(freeBuf),0x20)=3;
+ mem<BYTE>(parent,0x44)=8;mem<P>(parent,0xd0)=mem<P>(parent,0xc8)=1;
+ mem<Array>(m,0x148)={wrapper,1,0,1,0};wrapper[0]=P(layerData);
+ mem<Array>(m,0x130)={flags,1,0,1,0};flags[0]=0xffff;
+ mem<U>(m,0x118)=0xffff;
+ auto& speed=mem<float>(base+0x2f4ba38);
+ timeChange(0,1,true);
+ if(!own.take(c,parent)||speed!=.1f||mem<P>(c,0x28)!=P(freeBuf)||flags[0]&1)return false;
+ own.restore();own.restore();
+ if(speed!=1||mem<P>(c,0x28)!=oldState||flags[0]!=0xffff||released!=1)return false;
+ rejectInput=true;
+ if(own.take(c,parent))return false;
+ own.restore();rejectInput=false;
+ if(mem<P>(c,0x28)!=oldState||speed!=1||own.locked||released!=2)return false;
+ if(!own.take(c,parent))return false;
+ timeChange(0,.45f,true);mem<P>(c,0x28)=7890;mem<P>(P(managerBuf),0x120)=0;
+ own.restore();
+ return speed==.45f&&mem<P>(c,0x28)==7890&&flags[0]==0xffff&&released==3;
+}
+bool isolation(){
+ P c=P(camBuf),m=P(managerBuf),parent=P(cellBuf);
+ mem<P>(c,0x28)=oldState;
+ timeChange(0,1,true);
+ Config savedCfg=cfg;cfg.Diagnostics=1;
+ for(int i=0;i<8;i++){
+  cfg.Camera=i&1;cfg.TimeScale=(i>>1)&1;cfg.InputBlock=(i>>2)&1;
+  int before=released;
+  if(!own.take(c,parent))return false;
+  if(own.cam!=(cfg.Camera?c:0)||own.slow!=bool(cfg.TimeScale)||own.locked!=bool(cfg.InputBlock))return false;
+  if(mem<float>(base+0x2f4ba38)!=(cfg.TimeScale?cfg.Slow:1.f))return false;
+  if(mem<P>(c,0x28)!=(cfg.Camera?P(freeBuf):oldState))return false;
+  own.restore();
+  if(released!=before+cfg.InputBlock||own.active||own.layer||own.cam||own.slow||own.locked)return false;
+ }
+ mem<P>(P(freeBuf),0x18)=0;
+ if(own.take(c,parent))return false;
+ mem<P>(P(freeBuf),0x18)=c;
+ mem<BYTE>(m,0x178)=1;
+ if(own.take(c,parent))return false;
+ mem<BYTE>(m,0x178)=0;
+ cfg.HUD=cfg.Voice=cfg.Mouse=0;
+ radio.add(Request);hud.paint(1,false,{},true);keys.begin();
+ if(!radio.queue.empty()||hud.hwnd||keys.mouse)return false;
+ cfg=savedCfg;return true;
+}
+#define CHECK(x) if(!(x)){printf("failed line %d\n",__LINE__);return 1;}
+void basis(P node,float degrees){
+ float a=degrees*rad;
+ mem<V>(node,0x70)={1,0,0};
+ mem<V>(node,0x80)={0,cosf(a),-sinf(a)};
+ mem<V>(node,0x90)={0,sinf(a),cosf(a)};
+}
+int opticsTests(){
+ Config saved=cfg;P root=P(rootBuf);
+ for(float h:{20.f,50.f,80.f,100.f})for(float a:{60.f,75.f,85.f,89.f}){
+  cfg.angle=a;cfg.Altitude=h;
+  obs.init({0,0,5},{0,0,120},0);
+  float prev=0;
+  for(int i=0;i<=100;i++){
+   obs.move(cfg.Ascent*i/100.,0,0,false,0,0,0);
+   CHECK(finiteVec(obs.eye)&&obs.eye.z>=prev);prev=obs.eye.z;
+  }
+  CHECK(fabs(prev-5-h*cfg.UnitsPerMeter)<.1f);
+  basis(root,a);Lens l(root);CHECK(l.ok&&facesGround(l.forward)&&abs(l.pitch()+a)<.01);
+  basis(root,-a);CHECK(!facesGround(Lens(root).forward));
+ }
+ cfg.hold95=true;obs.init({},{},0);CHECK(!obs.move(2,1,0,false,0,0,0));
+ V v=obs.eye;CHECK(!obs.move(3,1,0,false,0,0,0)&&dist(obs.eye,v)==0);
+ mem<float>(root,0x84)=NAN;CHECK(!Lens(root).ok);
+ alignas(16) BYTE buf[0x1a0]{};
+ P child=P(buf);mem<P>(root,0x128)=P(&child);
+ mem<unsigned short>(root,0x130)=mem<unsigned short>(root,0x132)=1;
+ mem<P>(child)=base+0x2685e80;
+ mem<V>(child,0x70)={0,0,-1};mem<V>(child,0x80)={0,1,0};mem<V>(child,0x90)={1,0,0};
+ mem<V>(child,0x150)={0,0,-1};mem<float>(child,0x170)=1;mem<float>(child,0x174)=30000;
+ CHECK(Lens(root).ok&&Lens(root).forward.z==-1);
+ mem<float>(child,0x120)=INFINITY;CHECK(!Lens(root).ok);
+ mem<unsigned short>(root,0x132)=0;cfg=saved;basis(root,cfg.angle);
+ puts("PASS 16 ascent/angle pairs, hold, nonfinite rejection and perspective basis");
+ return 0;
+}
+int exerciseMission(){
+ Config old=cfg;cfg.Enabled=true;cfg.VerboseLogging=false;
+ cfg.Mouse=cfg.HUD=cfg.Voice=0;
+ cfg.Camera=cfg.InputBlock=cfg.TimeScale=cfg.Raycast=1;
+ cfg.DryRun=cfg.Diagnostics=0;cfg.Radius=5;progress={};
+ alignas(16) BYTE actor[0x160]{},ui[0x220]{},tes[64]{},grid[64]{},db[0x1000]{},form[0x150]{};
+ P cell=P(cellBuf),p=P(actor),c=P(camBuf),root=P(rootBuf),obj=P(form);
+ int coord[]{0,0};
+ mem<P>(base+0x32dd370)=p;mem<P>(base+0x30e8930)=P(ui);
+ mem<P>(base+0x32dd158)=P(tes);mem<P>(P(tes),0x18)=P(grid);
+ mem<U>(P(grid),0x10)=1;mem<P>(P(grid),0x18)=P(&cell);
+ mem<P>(cell,0x50)=P(coord);mem<BYTE>(cell,0x44)=8;
+ mem<U>(p,0x14)=0x14;mem<BYTE>(p,0x1a)=0x41;mem<P>(p,0xb8)=cell;mem<P>(p,0xf0)=p;
+ mem<V>(p,0xd0)={2000,2000,0};
+ mem<P>(base+0x30e7100)=P(db);
+ mem<Array>(P(db),0x68+24*0x5a)={&obj,1,0,1,0};
+ mem<U>(obj,0x14)=0xae812;mem<BYTE>(obj,0x1a)=0x5a;mem<float>(obj,0x128)=1000;
+ mem<P>(c,0x28)=oldState;vt[12]=P(rotation);
+ alignas(16) BYTE friendly[0x300]{};P ref=P(friendly);
+ mem<BYTE>(ref,0x1a)=0x41;
+ mem<Array>(cell,0x70)={&ref,1,0,1,0};
+ for(bool companion:{false,true}){
+  mem<U>(ref,0x2d0)=companion?1u<<26:0;
+  bool& allow=companion?cfg.AllowTargetNearCompanions:cfg.AllowTargetNearAllies;
+  CHECK(safe({},obj,true)&&nearbyFriendly&&!safe({},obj));
+  allow=false;CHECK(safe({},obj,true));allow=true;
+  cfg.FriendlyDamage=1;CHECK(safe({},obj));cfg.FriendlyDamage=0;
+ }
+ mem<Array>(cell,0x70)={};
+ V self=mem<V>(p,0xd0);
+ cfg.PlayerDamage=0;CHECK(safe(self,obj,true)&&!safe(self,obj));
+ cfg.PlayerDamage=1;CHECK(safe(self,obj,true)&&safe(self,obj));cfg.PlayerDamage=0;
+ puts("PASS self targeting, vertical recast after three blocked filters");
+ puts("PASS ally and teammate approval independent from shell protection");
+ gameThread=GetCurrentThreadId();ready=true;registered=true;surface=13;
+ cfg.Mouse=1;keys.begin();CHECK(keys.mouse);
+ MSG msg{};msg.message=WM_MOUSEMOVE;keys.sample(msg);msg.pt.x=11;keys.sample(msg);
+ msg.message=WM_MOUSEWHEEL;msg.wParam=120u<<16;keys.sample(msg);
+ msg.message=WM_LBUTTONDOWN;keys.sample(msg);msg.message=WM_RBUTTONDOWN;keys.sample(msg);
+ auto delta=keys.poll();CHECK(delta.lX==11&&delta.lZ==120&&keys.left==1&&keys.right==1);
+ keys.end();CHECK(!keys.mouse&&!keys.poll().lX);cfg.Mouse=0;
+ puts("PASS passive mouse observer attach, synthetic move/scroll/buttons, detach");
+ auto tap=[](int code){if(code==cfg.RequestKey){testOffset+=.6;tick();}testKeys[code]=true;tick();testKeys[code]=false;tick();};
+ tap(cfg.PingKey);CHECK(nativeCount>=2);
+ tap(cfg.PreviewKey);CHECK(own.active&&mode==Mode::cameraOnly&&!own.slow);
+ basis(root,-cfg.angle);obs.begin=now()-.2;tick();tick();tick();
+ CHECK(own.flipped&&own.pitch<0);
+ basis(root,cfg.angle);tick();CHECK(own.flipped&&own.pitch<0);
+ tap(cfg.RecoveryKey);CHECK(!own.active&&!own.layer);
+ for(int i=0;i<12;i++){
+  mem<U>(P(managerBuf),0x120)=0x2000;mem<U>(P(managerBuf),0x124)=0x40;
+  mem<V>(P(freeBuf),0x28)={8,9,10};
+  tap(cfg.PreviewKey);CHECK(own.active);
+  tap(cfg.RecoveryKey);abortMission("duplicate recovery");
+  CHECK(!own.active&&!own.layer&&!own.cam&&!freeUpdate::state&&mem<P>(c,0x28)==oldState);
+  CHECK(mem<U>(P(managerBuf),0x120)==0x2000&&mem<U>(P(managerBuf),0x124)==0x40);
+  CHECK(mem<V>(P(freeBuf),0x28).z==10&&flags[0]==0xffff);
+ }
+ audit.check(now()+1.1);CHECK(!audit.before);
+ puts("PASS 12 re-entry/duplicate exit cycles and pre-existing input masks");
+ tap(cfg.PreviewKey);tap(VK_RBUTTON);CHECK(!own.active&&!own.layer);
+ tap(cfg.PreviewKey);tap(VK_ESCAPE);CHECK(!own.active&&!own.layer);
+ tap(cfg.PreviewKey);obs.begin=now()-cfg.Timeout-1;tick();CHECK(!own.active&&!own.layer);
+ tap(cfg.PreviewKey);dead=true;tick();CHECK(!own.active&&!own.layer);
+ tap(cfg.PreviewKey);clearSession();applyLifecycle();CHECK(!own.active&&!own.layer);
+ ready=true;registered=true;
+ puts("PASS opposite pitch sign, RMB, ESC, timeout, death and reload");
+ tap(cfg.TargetKey);CHECK(own.active&&mode==Mode::targetOnly);
+ obs.begin=now()-1;tick();mem<V>(root,0xa0)=obs.eye;basis(root,cfg.angle);
+ tap(1);CHECK(fixedMarker&&!strike.active&&own.active);
+ tap(cfg.RecoveryKey);
+ tap(cfg.RequestKey);CHECK(own.active&&own.slow&&!testMode&&!progress.charges);
+ obs.begin=now()-1;tick();mem<V>(root,0xa0)=obs.eye;
+ freeUpdate::state=P(freeBuf);freeUpdate::afterUpdate(P(freeBuf),0);
+ CHECK(freeUpdate::calls==1&&freeUpdate::overwrites==1&&dist(mem<V>(P(freeBuf),0x28),obs.eye)<.01);
+ freeUpdate::state=0;
+ tap(1);CHECK(strike.active&&own.active&&own.locked&&!own.slow&&view.active);
+ V pinned=strike.center;tap(1);tap(cfg.RequestKey);CHECK(dist(pinned,strike.center)==0&&strike.index==0);
+ tap(2);CHECK(strike.active&&!own.active&&!own.layer&&!own.slow&&mem<P>(c,0x28)==oldState);
+ for(int i=0;i<cfg.Shells;i++){strike.next=0;tick();}
+ CHECK(fired==cfg.Shells&&!strike.active&&!progress.charges);
+ mem<U>(ref,0x2d0)=0;mem<U>(ref,0x14)=0xabc;hostileTestTarget=true;
+ listener.process({ref,p,true},0);
+ CHECK(deaths.empty()&&!killsPending&&progress.count==0);
+ double cutoff=excludedUntil.exchange(0);
+ listener.process({ref,p,true},0);
+ CHECK(deaths.size()==1&&killsPending);
+ deaths.clear();killsPending=false;hostileTestTarget=false;excludedUntil=cutoff;
+ puts("PASS player attacker on every shell; WFS death sink excluded during strike");
+ tap(cfg.RequestKey);CHECK(own.active);
+ obs.begin=now()-1;tick();mem<V>(root,0xa0)=obs.eye;basis(root,cfg.angle);tick();tap(1);
+ CHECK(view.active&&strike.active);
+ for(int i=0;i<cfg.Shells;i++){strike.next=0;tick();}
+ CHECK(own.active&&!strike.active&&view.returnAt==view.lastImpact+2.5);
+ view.returnAt=now()-.1;tick();CHECK(view.returning);view.returnAt=now()-.5;tick();CHECK(!own.active&&!view.active&&!own.locked&&!own.slow);
+ U beforeSessions=sessionId;
+ testOffset+=1;tick();testKeys[cfg.RequestKey]=true;tick();tick();
+ CHECK(own.active&&sessionId==beforeSessions+1);
+ for(int i=0;i<1000;i++){
+  testOffset+=.01;
+  if(i==25)tap(2);
+  tick();
+ }
+ CHECK(!own.active&&sessionId==beforeSessions+1);
+ testKeys[cfg.RequestKey]=false;tick();testOffset+=.1;tick();
+ CHECK(sessionId==beforeSessions+1);
+ testKeys[cfg.RequestKey]=true;tick();tick();CHECK(own.active);
+ for(int i=0;i<18;i++){
+  testKeys[cfg.RequestKey]=false;tick();testOffset+=.025;
+  testKeys[cfg.RequestKey]=true;tick();testOffset+=.01;
+ }
+ tap(2);testKeys[cfg.RequestKey]=false;tick();testOffset+=.12;tick();
+ testKeys[cfg.RequestKey]=true;tick();testKeys[cfg.RequestKey]=false;tick();
+ CHECK(phase==Phase::Idle&&sessionId==beforeSessions+2);
+ for(int i=0;i<3600;++i){testOffset+=1;tick();}
+ CHECK(sessionId==beforeSessions+2&&phase==Phase::Idle);
+ puts("PASS H hold 10s through cancel, release, spam, debounce, 1h virtual idle");
+ timeChange(0,.85f,true);
+ auto scale=[](){return mem<float>(base+0x2f4ba38);};
+ tap(cfg.RequestKey);CHECK(abs(scale()-.085f)<.00001f);
+ tap(2);CHECK(phase==Phase::Idle&&scale()==.85f);
+ setterGain=.85f;
+ tap(cfg.RequestKey);CHECK(own.slow);
+ setterGain=1;timeChange(0,.1f,true);tick();
+ CHECK(own.active&&own.slow&&abs(scale()-.085f)<.00001f);
+ tap(2);CHECK(scale()==.85f&&!trigger.blocked);
+ setterGain=.85f;timeChange(0,.85f*.85f,true);tick();CHECK(abs(scale()-.85f)<.00001f);
+ tap(cfg.RequestKey);CHECK(own.active);
+ setterGain=1;timeChange(0,.1f,true);tap(2);CHECK(scale()==.85f&&!own.active);
+ puts("PASS delayed 0.085 -> 0.1 shift, cancel before and after sync, post-camera restore and reentry");
+ setterGain=.85f;
+ for(int round=0;round<20;++round){
+  U previous=sessionId;int shells=fired;
+  tap(cfg.RequestKey);
+  CHECK(sessionId==previous+1&&phase==Phase::Ascending&&!view.returning&&!strike.active);
+  CHECK(abs(scale()-.085f)<.00001f);
+  timeChange(0,1,true);obs.begin=now()-1.2;tick();
+  CHECK(abs(scale()-.085f)<.00001f);
+  CHECK(abs(obs.eye.z-obs.anchor.z-cfg.Altitude*cfg.UnitsPerMeter)<.01f);
+  mem<V>(root,0xa0)=obs.eye;basis(root,cfg.angle);tick();
+  CHECK(phase==Phase::Targeting&&valid);
+  U rays=picks;nextPick=now()+.066;tick();CHECK(picks==rays);
+  tap(1);CHECK(picks>rays&&phase==Phase::Spectating&&scale()==.85f);
+  timeChange(0,1,true);tick();CHECK(scale()==.85f);
+  if(round==4){tap(2);CHECK(phase==Phase::Idle&&strike.active);}
+  for(int i=0;i<cfg.Shells;i++){strike.next=0;tick();}
+  CHECK(fired-shells==cfg.Shells&&!strike.active);
+  if(view.active){view.returnAt=now()-.1;tick();CHECK(view.returning);view.returnAt=now()-.5;tick();}
+  CHECK(phase==Phase::Idle&&!view.returning&&!own.active&&!own.locked&&scale()==.85f);
+  CHECK(!own.cell&&!own.world&&!nextPick&&!pending.p&&!freeUpdate::state&&!keys.mouse);
+ }
+ setterGain=1;
+ setterGain=.1f;
+ tap(cfg.RequestKey);CHECK(phase==Phase::Idle&&trigger.blocked&&scale()==.85f&&!own.locked);
+ U stopped=sessionId;tap(cfg.RequestKey);CHECK(stopped==sessionId);
+ setterGain=1;tap(cfg.RecoveryKey);CHECK(!trigger.blocked);
+ tap(cfg.RequestKey);CHECK(own.active);
+ for(int i=0;i<4;i++){timeChange(0,1,true);tick();}
+ CHECK(!own.active&&!own.slow&&!own.locked&&trigger.blocked&&phase==Phase::Idle&&scale()==.85f);
+ tap(cfg.RecoveryKey);timeChange(0,.85f,true);
+ testOffset+=1;tick();testKeys[cfg.RequestKey]=true;tick();
+ CHECK(phase==Phase::Requesting&&pending.p);
+ ++pending.id;testKeys[cfg.RequestKey]=false;tick();
+ CHECK(phase==Phase::Idle&&trigger.blocked&&!pending.p&&!own.active);
+ tap(cfg.RecoveryKey);
+ puts("PASS invalid gain rollback, timer contention, stale task interlock and manual rearm");
+ puts("PASS 20 full missions, repeat altitude, early exit, 0.85 -> 0.085 -> 0.85 with camera reset");
+ for(int i=0;i<3;i++){
+  tap(cfg.RequestKey);CHECK(own.slow);
+  if(!i)dead=true;else if(i==1)clearSession();else obs.begin=now()-cfg.Timeout-1;
+  applyLifecycle();tick();CHECK(scale()==.85f&&phase==Phase::Idle);
+  ready=true;registered=true;
+ }
+ timeChange(0,1,true);
+ cfg.Voice=1;
+ const int samples[]={115872,117008,109056,77248};
+ for(int i=0;i<4;i++){
+  radio.play(Clip(Request+i));
+  CHECK(radio.pcm.size()==size_t(samples[i])&&abs(radio.duration-samples[i]/44100.)<.000001);
+  printf("PASS decoded %s.wav %.3f sec\n",names[Request+i],radio.duration);
+ }
+ for(int round=0;round<10;round++){
+  radio.clear();radio.add(Request);radio.add(CoordinateRequest);radio.confirm(1);
+  CHECK(radio.waitApproval(1)&&radio.queue.size()==4);
+  for(Clip clip:{Request,CoordinateRequest,CoordinateConfirmed,FireApproved}){
+   CHECK(radio.queue.front()==clip);radio.queue.pop_front();
+   radio.playing=clip;radio.finished(5);
+   CHECK(abs(radio.end-5.2)<.001&&radio.waitApproval(5)==(clip!=FireApproved));
+  }
+  radio.confirm(6);radio.clear();CHECK(!radio.waitApproval(7)&&radio.queue.empty());
+ }
+ puts("PASS repeated radio queue, approval gate, cancellation and gap simulations");
+ tap(cfg.ChargeKey);CHECK(progress.charges==1);
+ cfg=old;progress={};ready=false;registered=false;gameThread=0;hud.until=0;
+ puts("PASS synthetic input -> camera -> marker -> live branch -> restore -> mock shell calls");
+ return 0;
+}
+Save saved;int reads;
+int main(int argc,char** argv){
+ Config c;settings=&c;c.Camera=c.TimeScale=c.InputBlock=c.Voice=c.Raycast=1;
+ gameThread=GetCurrentThreadId();
+ auto timer=SetTimer(nullptr,0,16,fallback);
+ CHECK(timer);
+ auto deadline=now()+1;
+ while(!frame.last&&now()<deadline){
+  MSG msg{};
+  if(PeekMessageW(&msg,nullptr,WM_TIMER,WM_TIMER,PM_REMOVE))DispatchMessageW(&msg);
+  else Sleep(5);
+ }
+ KillTimer(nullptr,timer);CHECK(frame.last>0);
+ puts("PASS Windows main-thread timer dispatch");
+ CHECK(recovery());CHECK(isolation());CHECK(opticsTests()==0);
+ c.HUD=1;
+ CHECK(c.Enabled&&progress.available(0));
+ c.Enabled=false;
+ CHECK(balanceOnly(true,false,100)&&noticeQueued&&!own.active&&!hud.hwnd&&!own.layer);
+ noticeQueued=false;showBalance(100);CHECK(nativeCount==1);
+ c.HUD=0;CHECK(balanceOnly(true,false,100)&&!noticeQueued);showBalance(100);CHECK(nativeCount==1);
+ CHECK(!balanceOnly(false,true,100));
+ progress.charges=1;progress.until=105;
+ CHECK(balanceOnly(true,false,104)&&!balanceOnly(true,false,105));
+ progress={};
+ CHECK(rayTest());puts("PASS solid layers, fallback actor/zone/miss, unloaded and world rejection");CHECK(exerciseMission()==0);
+ if(argc>3){
+  c.HUD=1;
+  game=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,L"STATIC",L"",WS_POPUP,-30000,-30000,2560,1080,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+  CHECK(game);
+  hud.say(L"지원 횟수와 대기시간을 확인하세요");
+  for(int i=0;i<20;i++){
+   hud.say(L"test");hud.paint(now(),false,{},true);
+   auto first=hud.buffer;CHECK(first);
+   hud.paint(now()+.05,false,{},true);CHECK(hud.buffer==first);
+   hud.hide();CHECK(!hud.buffer);
+  }
+  CHECK(hud.hwnd);
+  hud.hide();DestroyWindow(hud.hwnd);hud.hwnd=nullptr;DestroyWindow(game);game=nullptr;
+  puts("offscreen GDI notice smoke test passed");
+ }
+ CHECK(argc>1);
+ auto lib=LoadLibraryA(argv[1]);CHECK(lib);
+ auto loadfn=(decltype(&F4SEPlugin_Load))GetProcAddress(lib,"F4SEPlugin_Load");
+ auto metadata=(Metadata*)GetProcAddress(lib,"F4SEPlugin_Version");
+ CHECK(loadfn&&metadata&&metadata->plugin==0x10B&&metadata->versions[0]==runtime);
+ CHECK(!loadfn(nullptr));
+ CHECK(!bind("nonexistent.bin"));
+ for(U i=1;i<=24;i++){CHECK(progress.kill(i,i));CHECK(!progress.kill(i,i));}
+ CHECK(progress.charges==3&&progress.count==0);
+ progress.kill(25,30);progress.expire(211);CHECK(!progress.count);
+ Serial s{};
+ s.write=[](U,U,const void* p,U){saved=*(const Save*)p;return true;};
+ s.next=[](U* id,U* v,U* n){*id=uid;*v=1;*n=sizeof(Save);return !reads++;};
+ s.read=[](void* p,U n){memcpy(p,&saved,n);return n;};
+ publishSave();save(&s);progress={};load(&s);applyLifecycle();CHECK(progress.charges==3);
+ obs.init({},{},0);CHECK(!obs.move(.4,0,0,false,0,0,0));
+ CHECK(obs.move(1,1,1,true,5000,5000,80));
+ CHECK(hypot(obs.dx,obs.dy)>200.01&&obs.height==cfg.Minimum&&cfg.Minimum==20);
+ strike.arm({1,2,3},0,false);CHECK(strike.next==5);
+ for(int i=0;i<8;i++){
+  double t=strike.next;CHECK(dist(strike.target(),strike.center)<=(i?1050.01:0));
+  strike.advance(t,true);CHECK(strike.next-t>=.349&&strike.next-t<=.651);
+ }
+ CHECK(!strike.active&&strike.hits==8);
+ strike.arm({},0,false);charged=true;progress.charges=2;abortMission("test");abortMission("test");
+ CHECK(progress.charges==3);
+ radio.add(Request);radio.tick(1);CHECK(!radio.caption.empty());radio.clear();
+ if(argc>2){CHECK(bind(argv[2]));}
+ puts("PASS");
+}
