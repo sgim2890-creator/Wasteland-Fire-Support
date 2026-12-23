@@ -25,7 +25,15 @@ struct Config{
   GetPrivateProfileStringA(section,key,fallback,value,sizeof value,".\\Data\\F4SE\\Plugins\\WastelandFireSupport.ini");
   return !_stricmp(value,"true")||!strcmp(value,"1");
  }
- bool Enabled=debugFlag("Enabled"),VerboseLogging=debugFlag("VerboseLogging"),ShowNotifications=debugFlag("ShowNotifications");
+ bool linked=false;
+ int exitKey='Y',confirmKey=VK_RETURN,damage=200;
+ float supportDelay=0,fx=1;
+ bool prisma=debugFlag("Enabled","PrismaHUD"),scan=debugFlag("Enabled","Scan"),scanAudio=debugFlag("Audio","Scan");
+ int scanKey=int(read("Key",82,3,254,"Scan"));
+ double scanRadius=read("RadiusMeters",50,1,150,"Scan"),scanHold=read("DurationSeconds",10,1,60,"Scan"),
+   scanDelay=read("CooldownSeconds",5,1,60,"Scan"),pulse=read("PulseSeconds",1.2,.25,3,"Scan");
+ double hudPeriod=1/read("RefreshHz",30,10,60,"PrismaHUD");
+ bool Enabled=debugFlag("Enabled"),VerboseLogging=debugFlag("VerboseLogging","Debug","false"),ShowNotifications=debugFlag("ShowNotifications");
  bool BypassKillRequirement=debugFlag("BypassKillRequirement"),BypassCooldown=debugFlag("BypassCooldown"),UnlimitedSupport=debugFlag("UnlimitedSupport");
  static double read(const char* k,double d,double lo,double hi,const char* section="WFS"){
   char s[80]{};
@@ -42,7 +50,7 @@ struct Config{
  INTSET(ResetOnDeath,1,0,1); SET(UnitsPerMeter,70,40,100);
  SET(Minimum,20,10,180); SET(Maximum,180,Minimum,300); SET(Altitude,50,Minimum,Maximum);
  SET(Speed,35,1,200); SET(Boost,2.5,1,6); SET(MouseMeters,.07,0,1);
- SET(WheelMeters,8,1,50); SET(Ascent,1,.1,5); SET(Timeout,30,6,120); SET(Slow,.1,.05,1);
+ SET(WheelMeters,8,1,50); SET(Ascent,1,.1,5); SET(Timeout,60,6,120); SET(Slow,.1,.05,1);
  SET(NoHitTimeout,8,.25,10); float angle=float(read("DownwardAngleDegrees",80,5,89,"Camera"));
  bool hold95=debugFlag("HoldAt95Percent","Camera","false");
  bool holdTop=debugFlag("SkipTacticalViewEnter","Camera","false");
@@ -77,7 +85,7 @@ struct Config{
   Slow=float(read("TargetingTimeScale",Slow,.01,1,"TimeControl"));
   RestoreTimeScaleOnConfirm=debugFlag("RestoreOnTargetConfirmation","TimeControl",RestoreTimeScaleOnConfirm?"true":"false");
   if(!debugFlag("Enabled","Audio"))Voice=0;
-  Volume=float(read("Volume",Volume,0,1,"Audio"));
+  Volume=float(read("Volume",Volume,0,1,"Audio"));fx=Volume;
   Maximum=max(Maximum,Minimum);
   Altitude=float(read("HeightMeters",Altitude,10,Maximum,"Camera"));Minimum=min(Minimum,Altitude);
   Ascent=float(read("TransitionTime",Ascent,.1,5,"Camera"));IntervalMax=max(IntervalMin,IntervalMax);}
@@ -109,6 +117,7 @@ struct Progress{
   return true;
  }
  bool available(double t)const{
+  if(cfg.linked||(cfg.Enabled&&cfg.BypassKillRequirement&&cfg.BypassCooldown))return t>=until;
   return (charges>0||(cfg.Enabled&&cfg.BypassKillRequirement))&&(t>=until||(cfg.Enabled&&cfg.BypassCooldown));
  }
 } progress;
@@ -145,21 +154,35 @@ struct Spectator{
   return float(cfg.ImpactShakeStrength*rad*sin(105*dt)*(1-dt/.22));
  }
 } view;
+struct FirePlan{
+ struct Point{V pos;float altitude;};
+ array<Point,8> slots{};
+ int count{};
+ int limit()const{return min(8,cfg.Shells);}
+ bool add(V pos,float z){
+  if(count>=limit()||!isfinite(z)||!isfinite(pos.x)||!isfinite(pos.y)||!isfinite(pos.z))return false;
+  slots[count++]={pos,z};return true;
+ }
+ void undo(){if(count)slots[--count]={};}
+ const Point& point(int shell)const{return slots[count?shell%count:0];}
+} draft;
 struct Barrage{
+ FirePlan plan{};
+ bool firstAtPoint()const{return index<plan.count;}
  V center{};
  int index{},hits{};
  double next{};
  bool active{},preview{},warned{};
  mt19937 rng{U(GetTickCount64())};
- void arm(V v,double t,bool test){center=v;index=hits=0;next=t+cfg.Delay;active=true;preview=test;warned=false;}
+ void arm(V v,double t,bool test){plan={};plan.add(v,view.rayZ);center=v;index=hits=0;next=t+cfg.Delay;active=true;preview=test;warned=false;}
  float randomFloat(float a,float b){return uniform_real_distribution<float>(a,b)(rng);}
  V target(){
-  if(!index)return center;
+  if(firstAtPoint())return center;
   float a=randomFloat(0,6.2831853f),r=sqrt(randomFloat(0,1))*cfg.Radius*cfg.UnitsPerMeter;
   return {center.x+r*cos(a),center.y+r*sin(a),center.z};
  }
  void advance(double t,bool hit){
-  hits+=int(hit);active=++index<cfg.Shells;next=t+randomFloat(cfg.IntervalMin,cfg.IntervalMax);
+  hits+=int(hit);active=++index<cfg.Shells;if(active)center=plan.point(index).pos;next=t+randomFloat(cfg.IntervalMin,cfg.IntervalMax);
  }
 } strike;
 

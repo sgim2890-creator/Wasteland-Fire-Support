@@ -1,0 +1,17 @@
+Optional loose PCM WAV, 16-bit mono or stereo, 8 to 96 kHz, maximum 16 MB per data chunk.
+Use 44.1 or 48 kHz. Do not rename MP3 or XWM files. Included user recordings: Request, Received, Coordinates, Approved (44.1 kHz mono PCM16). Other files optional.
+Place the following files next to Audio.txt. Keep Incoming shorter than 0.35 s.
+RadioStart.wav
+Request.wav
+Received.wav
+Coordinates.wav
+Approved.wav
+Incoming.wav
+MissionComplete.wav
+Cancel.wav
+RadioEnd.wav
+
+Scan.wav (optional voice before ScanPing)
+ScanPing.wav (original synthesized scan tone, included)
+
+ConfirmTone.wav (original confirmation cue)

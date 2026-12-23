@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><style>
+html,body,canvas{margin:0;width:100%;height:100%;display:block;overflow:hidden;background:transparent;pointer-events:none;user-select:none}
+</style><canvas id="link"></canvas><script>
+'use strict';
+const screenLayer=document.getElementById("link"),g=screenLayer.getContext("2d");
+const mint="#7affdc",white="#effffa",amber="#ffd680",red="#ff5262",ink="rgba(4,18,22,.85)";
+let last=0,previousFrame="";
+function expire(){
+ if(Date.now()-last<1000){setTimeout(expire,1000);return}
+ last=0;previousFrame="";g.clearRect(0,0,screenLayer.width,screenLayer.height);
+}
+function frame(input){
+ if(input===previousFrame&&last){last=Date.now();return}
+ const fields=input.split("|"),a=fields[0].trim().split(" ").map(Number);
+ const [w,h,watch,valid,dry,left,total,clock,alt,radius,cool,charges,streak,kills,cap,range,key,delay,px,py,x,y]=a;
+ if(!(w>0&&h>0&&a.length>=119&&a.every(Number.isFinite)))return;
+ previousFrame=input;
+ if(!last)setTimeout(expire,1000);
+ last=Date.now();
+ if(screenLayer.width!==w||screenLayer.height!==h){screenLayer.width=w;screenLayer.height=h;}
+ g.clearRect(0,0,w,h);
+ const s=Math.max(.72,Math.min(w/1600,h/900)),cx=w/2,cy=h/2;
+ const color=watch?amber:valid?mint:red;
+ const box=(x,y,b,d,c=ink)=>{g.fillStyle=c;g.fillRect(x,y,b,d)};
+ function label(x,y,t,c=white,size=17,align="left"){
+  g.fillStyle=c;g.font="bold "+Math.round(size*s)+"px Consolas, Malgun Gothic, monospace";
+  g.textAlign=align;g.textBaseline="middle";g.fillText(t,x,y);
+ }
+ function path(points,c,width=2){
+  g.beginPath();for(let i=0;i<points.length;i+=2){
+   if(i)g.lineTo(points[i],points[i+1]);else g.moveTo(points[i],points[i+1]);
+  }
+  g.lineWidth=width*s;g.strokeStyle=c;g.stroke();
+ }
+ function ring(i,c){
+  g.beginPath();let pen=false;
+  for(let k=0;k<=48;k++){
+   const j=i+(k%48)*2;
+   if(a[j]===-99999){pen=false;continue;}
+   if(pen)g.lineTo(a[j],a[j+1]);else g.moveTo(a[j],a[j+1]);
+   pen=true;
+  }
+  g.strokeStyle=c;g.lineWidth=2*s;g.stroke();
+ }
+ function diamond(x,y,c,r){
+  if(x<0||y<0||x>w||y>h)return;
+  r*=s;const p=[x-r,y,x,y-r,x+r,y,x,y+r,x-r,y];
+  path(p,"#190b10",5);path(p,c,2.6);
+ }
+ g.setLineDash([10*s,6*s]);ring(22,color);g.setLineDash([]);
+ if(a[118]){ring(119,"#43fff2");}
+ for(let i=a[118]?215:119;i<a.length;i+=2)diamond(a[i],a[i+1],red,10);
+ if(px>=0&&px<=w&&py>=0&&py<=h){
+  box(px-9*s,py-10*s,18*s,20*s);label(px,py,"P",amber,16,"center");
+ }
+ if(watch)diamond(x,y,amber,15);
+ else{
+  g.save();g.translate(cx,cy);
+  for(let i=0;i<4;i++){
+   path([7*s,0,30*s,0],"#06161b",4);path([7*s,0,30*s,0],color,2);
+   path([16*s,-4*s,16*s,4*s],color,1.5);g.rotate(Math.PI/2);
+  }
+  box(-2*s,-2*s,4*s,4*s,color);g.restore();
+ }
+ const points=(fields[3]||"0 8").trim().split(" ").map(Number);
+ const keyName=k=>k===13?"ENTER":k>=112&&k<=123?"F"+(k-111):k>=48&&k<=90?String.fromCharCode(k):"VK"+k;
+ const exit=keyName(points[2]||89),confirm=keyName(points[3]||13);
+ const badges=[];
+ for(let i=4;i+1<points.length;i+=2){
+  const u=points[i],v=points[i+1];
+  if(u<0||v<0||u>w||v>h)continue;
+  let badge=badges.find(q=>Math.abs(q.u-u)<8*s&&Math.abs(q.v-v)<8*s);
+  if(!badge){badge={u,v,ids:[]};badges.push(badge)}
+  badge.ids.push(i/2-1);
+ }
+ for(const b of badges){
+  const name=b.ids.join("·"),bw=(16+10*name.length)*s;
+  const bx=Math.max(bw/2,Math.min(w-bw/2,b.u)),by=b.v<40*s?b.v+27*s:b.v-27*s;
+  path([b.u,b.v,bx,by],amber,1.5);
+  box(bx-bw/2,by-12*s,bw,24*s,amber);
+  label(bx,by,name,"#0b2023",17,"center");
+ }
+ const ox=cx-340*s,oy=h*.065;
+ box(ox,oy,680*s,72*s);box(ox,oy,4*s,72*s,color);
+ label(ox+18*s,oy+19*s,"WFS  /  "+(dry?"SIM":"LIVE"),color,15);
+ label(ox+18*s,oy+47*s,watch?"관전":valid?"지정 가능":"탐색 중",white,21);
+ label(cx-118*s,oy+19*s,watch?"IMPACT":"TIME LEFT",mint,14);
+ label(cx-118*s,oy+48*s,clock<0?(left?"FIRING":"END"):(clock/10).toFixed(1)+" s",white,25);
+ label(cx+25*s,oy+19*s,"ROUNDS",mint,14);
+ label(cx+25*s,oy+48*s,left+" / "+total,white,23);
+ const bar=134*s/total;
+ for(let k=0;k<total;k++)box(cx+183*s+k*bar,oy+37*s,bar*.78,19*s,k<left?color:"#3b5252");
+ label(cx+183*s,oy+19*s,"RADIUS "+radius+" m",white,15);
+ const by=h*.81;
+ box(ox,by,680*s,51*s);
+ box(ox,by-32*s,680*s,30*s);
+ label(ox+17*s,by-16*s,"지정  "+points[0]+" / "+points[1],amber,17);
+ label(ox+658*s,by-16*s,watch?"포격 진행":"LMB 추가   RMB 삭제   "+confirm+" 확정   "+exit+" 취소",white,15,"right");
+ label(ox+17*s,by+17*s,"ALT "+alt+" m   DIST "+(range<0?"--":range)+" m",white,16);
+ label(ox+17*s,by+36*s,"지원 "+charges+"/"+cap+"   처치 "+streak+"/"+kills+"   대기 "+delay+"s",mint,14);
+ const vk=keyName(key);
+ label(ox+658*s,by+26*s,watch?"RMB / "+exit+"  관전 종료":(cool<0?"":cool?"SCAN "+(cool/10).toFixed(1)+"s   ":"["+vk+"] 탐지   "),color,16,"right");
+ function caption(text,y,c){
+  if(!text)return;
+  const width=Math.min(w-20,Math.max(260,text.length*20+44)*s);
+  box(cx-width/2,y-18*s,width,36*s);label(cx,y,text,c,19,"center");
+ }
+ caption(fields[1],h*.915,white);caption(fields[2],oy+102*s,amber);
+}
+window.wfsFrame=function(data){if(typeof data==="string")frame(data)};
+</script></html>

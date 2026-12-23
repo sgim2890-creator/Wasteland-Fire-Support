@@ -1,47 +1,25 @@
-# Build Wasteland Fire Support 0.1.11
+# Wasteland Fire Support v0.2.0 Stable — source build
 
-Use a Windows x64 developer machine and a fresh extraction. Run all commands in PowerShell from the directory containing CMakeLists.txt. No game installation, mod manager, network fetch, third-party SDK checkout, package manager or environment-specific CMake variable is needed for compilation.
+Use Windows x64, Visual Studio 2022 Desktop development with C++ (v143, Windows SDK and resource compiler), CMake 3.21+, Python 3.9+ and optionally Node.js 22 for the mock HUD test. The reference build uses MSVC 19.44, Windows SDK 10.0.26100 and CMake 4.5.1. No game installation is required to compile. The Prisma UI modder header is under sdk/.
 
-## Toolchain
-
-- Visual Studio 2022 Community with Desktop development with C++, MSVC v143 x64 and the Windows SDK (including rc.exe).
-- The release machine used MSVC tools 14.44.35207, compiler 19.44.35227.0, SDK 10.0.26100.0 and CMake 4.5.1. CMakeLists.txt requires at least 3.21. Same versions are preferable for comparisons.
-- C++20, static release CRT (/MT), UTF-8 source files. Explicit system import libraries and runtime dependencies are listed in [THIRD_PARTY.md](THIRD_PARTY.md). Both the DLL and the tests are built by default.
-
-## Compile
+Run in PowerShell at the extracted source root.
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
-cmake --build build --config Release --parallel
-```
-
-Check the exit code of each command before continuing. The plugin is `build/Release/WastelandFireSupport.dll`. Its file version is 0.1.11.0. The test executable is `build/Release/checks.exe`. Do not add generated build trees, maps, object files, binaries, PDBs or test recordings to Git. The original build flags embed a local PDB path in the compiled DLL. Inspect any binary separately before sharing it. A rebuild may differ in timestamps, debug identifiers, paths and other build metadata.
-
-## Run the tests without game files
-
-```powershell
-.\tools\Run-Checks.ps1 -BuildDir build
-```
-
-This source-package helper is separate from the original build. It creates four silent 44.1 kHz mono PCM16 fixtures with the exact frame counts expected by checks.cpp in a unique temporary directory under build/Release, runs checks.exe there with the DLL path, and removes its own fixtures on completion. Use an interactive Windows desktop for the timer and mouse-hook tests. If local policy prevents running the script, use the following original test path with your own private copy of the release recordings.
-
-## Original CTest path with recordings
-
-The unchanged CTest registration uses the **source root** as its working directory. For this test only, copy Request.wav, Received.wav, Coordinates.wav and Approved.wav from Sound/FX/WastelandFireSupport in your own copy of the original release into a local `sound` directory at the source root. Then run:
-
-```powershell
+cmake --build build --config Release --clean-first --parallel
 ctest --test-dir build -C Release --output-on-failure
+python bridge.py
+python verify_bridge.py
+python make_ping.py
+node hud_test.cjs
 ```
 
-Bare CTest without the four recordings in that directory fails the original audio assertions. Never redistribute the recordings with source. The included fixture helper tests the decoder, file sizes, durations and queue logic, not the audible dialogue. Neither test method demonstrates engine compatibility or in-game damage, XP or perk behavior.
+The Release DLL is build/Release/WastelandFireSupport.dll. Without the author's audio, CTest runs the original decoder tests in a temporary directory using four silent fixtures and freshly generated tones. This does not validate speech, in-game audio devices or the real engine. With the original four WAV files already in sound/, run make_ping.py before CTest.
 
-## Runtime
+bridge.py is the editable source for the light plugin, quest bytecode and sequence. It emits WFS_Support.esp, WFSWorkshopCheck.pex and WFS_Support.seq without a Creation Kit installation. verify_bridge.py checks record layout, mock script execution and MCM field IDs. The Node test uses a mock canvas. Neither simulates the game renderer or the full Papyrus VM.
 
-Use the matching Steam Fallout 4, F4SE and Address Library versions in THIRD_PARTY.md. In a separate MO2 test mod put the DLL and supplied INI in `F4SE/Plugins` relative to Data. Keep only one active copy. The original release includes the recorded lines for normal play. No ESP or Papyrus compilation is involved. Start with DryRun=1 in [WFS] for a private simulation, then restart through the F4SE loader.
+For a private build with speech, obtain the original Stable MO2 package from the author. Copy Request.wav, Received.wav, Coordinates.wav and Approved.wav from Sound/FX/WastelandFireSupport into a local sound directory. Run python package.py from a working tree with the generated files and build/Release present. This writes the Stable MO2 ZIP into a sibling dist directory. Do not publish the recordings separately. Review PERMISSIONS.md and THIRD_PARTY.md before redistribution or porting.
 
-## Release identity
+The original PowerShell test entry point tools/Run-Checks.ps1 now delegates to CTest.
 
-- Published MO2-KR ZIP SHA-256: `d19e0d0004980d800f9c1d87a7a1e52f62bcdf2b97e36335419616535a218257`
-- Original published DLL SHA-256: `d04118214e3bf5113f056aebcaf99a6b6a2b4b78c987ac1c2bb2c4a8165e6a24`
-
-The C++ files, headers, version.rc, CMakeLists.txt and INI are copied byte-for-byte from the local release project. checks.cpp includes plugin.cpp for test doubles. Do not compile it into the DLL. Private packaging, local data inspection scripts and work logs are not build inputs.
+The binary requires the specific 1.11.240.0 ABI. Changing only the runtime check does not port the offsets, class layouts, functions or input logic. Validate a port independently.

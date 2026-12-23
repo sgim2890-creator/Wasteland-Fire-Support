@@ -1,0 +1,5 @@
+Wasteland Fire Support는 이 게시물의 제작자가 만든 비공식 팬 모드입니다. Bethesda Game Studios, Bethesda Softworks, ZeniMax Media, Microsoft 및 그 계열사와 제휴한 제품이 아니며, 해당 회사의 공식 승인이나 지원을 받지 않습니다. Fallout 4의 상표와 게임 자산에 대한 권리는 각 권리자에게 있습니다.
+
+THIS MATERIAL IS NOT MADE, GUARANTEED OR SUPPORTED BY THE PUBLISHER OF THE SOFTWARE OR ITS AFFILIATES.
+
+설치 전에 세이브와 같은 이름의 F4SE 보조 저장 파일을 함께 백업하고 별도 세이브에서 먼저 시험해 주세요. 조준 중 카메라, 입력, 게임 속도를 바꾸는 DLL 모드입니다. 다른 모드와 충돌하거나 오류가 발생하면 입력 불능, 감속 잔류, 게임 종료, 저장 데이터 손상이 생길 수 있습니다. 실제 포격은 플레이어와 동료, 정착민에게도 피해를 줄 수 있습니다. 모든 환경에서 정상 작동을 보장하기는 어렵습니다. 문제가 반복되면 게임을 종료하고 모드를 비활성화한 뒤 정상 백업으로 돌아가세요.

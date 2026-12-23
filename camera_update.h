@@ -9,7 +9,7 @@ namespace freeUpdate {
  void afterUpdate(P self,P next){
   call<void>(0x10223d0,self,next);
   lock_guard lock(guard);
-  if(self!=state)return;
+  if(!state||self!=state||!own.cam||camera()!=own.cam||mem<P>(own.cam,0x28)!=self)return;
   ++calls;threadId=GetCurrentThreadId();
   if(dist(mem<V>(self,0x28),desired.eye)>.25f)++overwrites;
   mem<V>(self,0x28)=desired.eye;

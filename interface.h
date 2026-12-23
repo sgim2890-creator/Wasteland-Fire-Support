@@ -35,13 +35,24 @@ struct Keys{
  }
  static LRESULT CALLBACK message(int code,WPARAM w,LPARAM l);
  void begin(){
-  press(1);press(2);press(27);
+  press(1);press(2);press(cfg.exitKey);press(cfg.confirmKey);press(cfg.scanKey);
   monitorUntil=0;raw=legacy={};havePoint=rawXY=rawWheel=false;
   moves=left=right=wheel=0;focus=GetFocus();capture=GetCapture();
   if(!cfg.Mouse)return;
   if(!mouse)mouse=SetWindowsHookExW(WH_GETMESSAGE,message,nullptr,GetCurrentThreadId());
   if(!mouse)record("mouse observer failed err=%lu",GetLastError());
   status("begin");
+ }
+ // Sample first; filter only this game window. Keep releases, WM_INPUT
+ // and system shortcuts intact so keys held on entry can still be released.
+ static bool tacticalDown(const MSG& msg){
+  if(msg.message==WM_MOUSEWHEEL||msg.message==WM_LBUTTONDOWN||msg.message==WM_RBUTTONDOWN||
+     msg.message==WM_LBUTTONDBLCLK||msg.message==WM_RBUTTONDBLCLK)return true;
+  if(msg.message!=WM_KEYDOWN)return false;
+  const int k=int(msg.wParam);
+  return k==cfg.RequestKey||k==cfg.RecoveryKey||(cfg.scan&&k==cfg.scanKey)||
+   k==cfg.confirmKey||k==cfg.exitKey||k==VK_ESCAPE||k==VK_NEXT||k==VK_PRIOR||k==VK_SHIFT||
+   k=='W'||k=='A'||k=='S'||k=='D';
  }
  void sample(const MSG& msg){
   if(msg.message==WM_INPUT){
@@ -86,12 +97,18 @@ struct Keys{
  }
 } keys;
 LRESULT CALLBACK Keys::message(int code,WPARAM w,LPARAM l){
- if(code==HC_ACTION&&w==PM_REMOVE&&own.active&&keys.mouse)keys.sample(*reinterpret_cast<MSG*>(l));
+ if(code==HC_ACTION&&w==PM_REMOVE&&own.active&&keys.mouse&&l){
+  auto& msg=*reinterpret_cast<MSG*>(l);
+  keys.sample(msg);
+  if(own.locked&&game&&msg.hwnd==game&&tacticalDown(msg)){
+   msg.message=WM_NULL;msg.wParam=0;msg.lParam=0;
+  }
+ }
  return CallNextHookEx(nullptr,code,w,l);
 }
-enum Clip{RadioStart,Request,CoordinateRequest,CoordinateConfirmed,FireApproved,Incoming,MissionComplete,Cancel,RadioEnd};
-const char* names[]={"RadioStart","Request","Received","Coordinates","Approved","Incoming","MissionComplete","Cancel","RadioEnd"};
-const wchar_t* lines[]={L"",L"포격 지원을 요청한다!",L"네, 장군님. 수신했습니다.",L"좌표 송신 완료.",L"한바탕 쓸어버리죠!",L"포탄 접근!",L"탄착 확인. 임무 종료.",L"지원 요청 취소.",L""};
+enum Clip{RadioStart,Request,CoordinateRequest,CoordinateConfirmed,FireApproved,Incoming,MissionComplete,Cancel,RadioEnd,ScanCall,ScanPing,ConfirmTone};
+const char* names[]={"RadioStart","Request","Received","Coordinates","Approved","Incoming","MissionComplete","Cancel","RadioEnd","Scan","ScanPing","ConfirmTone"};
+const wchar_t* lines[]={L"",L"포격 지원을 요청한다!",L"네, 장군님. 수신했습니다.",L"좌표 송신 완료.",L"한바탕 쓸어버리죠!",L"포탄 접근!",L"탄착 확인. 임무 종료.",L"지원 요청 취소.",L"",L"",L"",L""};
 struct Radio{
  HWAVEOUT wave{};WAVEHDR header{};vector<short> pcm;
  deque<Clip> queue;
@@ -109,15 +126,24 @@ struct Radio{
   return approvalPending;
  }
  void finished(double t){
-  record("audio finish %s",names[playing]);
+  if(cfg.Diagnostics||cfg.VerboseLogging)record("audio finish %s",names[playing]);
   if(playing==FireApproved){
    approvalPending=false;
    if(strike.active&&!strike.index)strike.next=max(strike.next,t+cfg.voiceGap);
   }
   end=t+cfg.voiceGap;
  }
+ // Never recycle the PCM buffer while the driver still owns its header.
+ bool closing{};
+ double retryClose{};
  void close(){
-  if(wave){waveOutReset(wave);waveOutUnprepareHeader(wave,&header,sizeof header);waveOutClose(wave);wave=nullptr;}
+  if(!wave)return;
+  if(closing&&now()<retryClose)return;
+  closing=true;retryClose=now()+.1;
+  if(header.dwFlags&WHDR_INQUEUE)waveOutReset(wave);
+  if((header.dwFlags&WHDR_PREPARED)&&waveOutUnprepareHeader(wave,&header,sizeof header)==WAVERR_STILLPLAYING)return;
+  if(waveOutClose(wave)==WAVERR_STILLPLAYING)return;
+  wave=nullptr;header={};closing=false;
  }
  void clear(){queue.clear();close();approvalPending=false;playing=RadioStart;deadline=end=0;caption.clear();}
  void add(Clip c){
@@ -132,7 +158,9 @@ struct Radio{
 #ifdef WFS_TEST
   sprintf_s(path,"sound\\%s.wav",names[id]);
 #endif
-  FILE* fp{};if(!cfg.Volume||(!cfg.radioVoice&&id>=Request&&id<=FireApproved))return;
+  const bool speech=(id>=Request&&id<=FireApproved)||id==ScanCall||id==Cancel||id==MissionComplete;
+  float level=speech?cfg.Volume:cfg.fx;
+  FILE* fp{};if(!level||(!cfg.radioVoice&&((id>=Request&&id<=FireApproved)||id==ScanCall)))return;
   if(fopen_s(&fp,path,"rb")){
    if(id<CoordinateRequest||id>FireApproved)return;
    const char* legacy[]={"CoordinateRequest","CoordinateConfirmed","FireApproved"};
@@ -156,8 +184,8 @@ struct Radio{
     f.nSamplesPerSec<8000||f.nSamplesPerSec>96000||f.nBlockAlign!=2*f.nChannels||
     f.nAvgBytesPerSec!=f.nBlockAlign*f.nSamplesPerSec||pcm.size()%f.nChannels)return;
   duration=double(pcm.size())/f.nChannels/f.nSamplesPerSec;
-  record("audio file=%s duration=%.3f rate=%u volume=%g",path,double(pcm.size())/f.nChannels/f.nSamplesPerSec,unsigned(f.nSamplesPerSec),cfg.Volume);
-  for(auto& s:pcm)s=short(s*cfg.Volume);
+  if(cfg.Diagnostics||cfg.VerboseLogging)record("audio file=%s duration=%.3f rate=%u volume=%g",path,double(pcm.size())/f.nChannels/f.nSamplesPerSec,unsigned(f.nSamplesPerSec),level);
+  for(auto& s:pcm)s=short(s*level);
 #ifdef WFS_TEST
   return; // Decode the same source files without opening the user's speakers.
 #endif
@@ -166,14 +194,15 @@ struct Radio{
   if(waveOutPrepareHeader(wave,&header,sizeof header)||waveOutWrite(wave,&header,sizeof header))close();
  }
  void tick(double t){
-  if(wave){if(!(header.dwFlags&WHDR_DONE))return;close();finished(t);}
+  if(closing){close();if(wave)return;}
+  if(wave){if(!(header.dwFlags&WHDR_DONE))return;close();finished(t);if(wave)return;}
   if(t<end)return;
   caption.clear();
   while(!queue.empty()){
    auto id=queue.front();queue.pop_front();
    if(cfg.Diagnostics)record("BEFORE sound %s",names[id]);
    playing=id;play(id);
-   record("audio start %s wave=%d pending=%d",names[id],wave!=nullptr,approvalPending);
+   if(cfg.Diagnostics||cfg.VerboseLogging)record("audio start %s wave=%d pending=%d",names[id],wave!=nullptr,approvalPending);
    if(!wave&&id==FireApproved)approvalPending=false;
    if(cfg.Subtitles)caption=lines[id];
 
@@ -183,6 +212,7 @@ struct Radio{
  }
 } radio;
 bool fixedMarker{};V markerPos{};
+#include "tactical.h"
 LRESULT CALLBACK overlayWindow(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_ERASEBKGND)return 1;
  if(msg==WM_NCHITTEST)return HTTRANSPARENT;
@@ -202,6 +232,7 @@ struct Overlay{
   bw=bh=0;
  }
  void hide(){
+  prisma.hide();
   if(hwnd&&IsWindowVisible(hwnd))ShowWindow(hwnd,SW_HIDE);
   releaseBuffer();
  }
@@ -209,11 +240,16 @@ struct Overlay{
  void paint(double t,bool valid,V mark,bool test){
   if(!cfg.HUD||!cfg.Overlay||(!own.active&&!strike.active&&t>until&&radio.caption.empty())){hide();return;}
   if(t<next)return;
-  next=t+.033;
+  next=t+cfg.hudPeriod;
   RECT rc{};POINT pt{};
   if(!GetClientRect(game,&rc)||!ClientToScreen(game,&pt))return;
   int w=rc.right,h=rc.bottom,x=w/2,y=h/2;
   if(w<100||h<100)return;
+  if(own.active&&own.cam&&prisma.paint(t,w,h,valid,mark,test,t<until?notice:L"")){
+   if(hwnd&&IsWindowVisible(hwnd)){ShowWindow(hwnd,SW_HIDE);releaseBuffer();}
+   return;
+  }
+  prisma.hide();
   bool creating=!hwnd;
   if(!hwnd){
    step("BEFORE CreateWindowEx");
@@ -264,6 +300,18 @@ struct Overlay{
    if(!view.active)Ellipse(dc,x-r,y-r,x+r,y+r);
    Lens lens(mem<P>(own.cam,0x20));
    float sx{},sy{};
+   for(auto& hit:radar.hits)if(hit.visible(t)&&lens.project(hit.pos,w,h,fov,sx,sy)&&sx>=0&&sx<w&&sy>=0&&sy<h){
+    SetTextColor(dc,RGB(255,66,67));TextOutW(dc,int(sx),int(sy),L"\u25C7",1);
+   }
+   const auto& points=view.active?strike.plan:draft;
+   if(!view.active||cfg.ShowTargetMarker){
+    for(int i=0;i<points.count;i++){
+     if(!lens.project(points.slots[i].pos,w,h,fov,sx,sy)||sx<0||sy<0||sx>w||sy>h)continue;
+     wchar_t id[8];swprintf_s(id,L"%d",i+1);
+     SetTextColor(dc,RGB(255,200,40));TextOutW(dc,int(sx),int(sy)-28,id,1);
+    }
+   }
+   swprintf_s(s,L"POINTS %d / %d",points.count,points.limit());label(h*2/3,s,green);
    if(fixedMarker&&lens.project(markerPos,w,h,fov,sx,sy)&&sx>=0&&sx<w&&sy>=0&&sy<h){
     if(view.active)Ellipse(dc,int(sx)-r,int(sy)-r,int(sx)+r,int(sy)+r);
     SetTextColor(dc,RGB(255,200,40));TextOutW(dc,int(sx),int(sy),L"◇",1);

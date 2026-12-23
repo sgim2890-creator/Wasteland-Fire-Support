@@ -1,0 +1,289 @@
+{
+  "modName": "WastelandFireSupport",
+  "displayName": "Wasteland Fire Support",
+  "minMcmVersion": 2,
+  "pluginRequirements": [],
+  "content": [
+    {
+      "type": "section",
+      "text": "포격 지원"
+    },
+    {
+      "id": "iMode:Support",
+      "text": "지원 조건",
+      "type": "dropdown",
+      "help": "연동 모드는 소유 정착지에 미닛맨 포대가 하나 이상 필요합니다. 변경은 진행 중인 임무 종료 후 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "무제한",
+          "미닛맨 포대 연동"
+        ]
+      }
+    },
+    {
+      "id": "iShells:Support",
+      "text": "포탄 수",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 64,
+        "step": 1
+      }
+    },
+    {
+      "id": "iDamage:Support",
+      "text": "기본 폭발 피해량",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 1000,
+        "step": 5
+      }
+    },
+    {
+      "id": "iRadius:Support",
+      "text": "분산 반경 (m)",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iCooldown:Support",
+      "text": "재사용 대기시간 (초)",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 600,
+        "step": 5
+      }
+    },
+    {
+      "type": "section",
+      "text": "탐지 · 시간 · 음향"
+    },
+    {
+      "id": "iRange:Support",
+      "text": "탐지 반경 (m)",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 150,
+        "step": 1
+      }
+    },
+    {
+      "id": "iDuration:Support",
+      "text": "적 표시 시간 (초)",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 60,
+        "step": 1
+      }
+    },
+    {
+      "id": "iSlow:Support",
+      "text": "조준 중 게임 속도 (%)",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iRadio:Support",
+      "text": "무전 음량 (%)",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iFx:Support",
+      "text": "WFS 효과음 음량 (%)",
+      "type": "slider",
+      "help": "게임 자체 폭발음은 게임 설정을 따릅니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "단축키 · End 긴급 복구 고정"
+    },
+    {
+      "id": "iRequest:Support",
+      "text": "지원 요청",
+      "type": "dropdown",
+      "help": "중복 시 네 키가 기본값으로 돌아갑니다. 게임이나 다른 모드의 기존 단축키와 겹치지 않게 선택하세요.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "H",
+          "R",
+          "Y",
+          "Enter",
+          "B",
+          "C",
+          "F",
+          "G",
+          "J",
+          "K",
+          "L",
+          "M",
+          "N",
+          "P",
+          "T",
+          "U",
+          "V",
+          "X",
+          "Z",
+          "F2",
+          "F3",
+          "F4",
+          "F6",
+          "F8",
+          "F10",
+          "F11"
+        ]
+      }
+    },
+    {
+      "id": "iScan:Support",
+      "text": "적 탐지",
+      "type": "dropdown",
+      "help": "중복 시 네 키가 기본값으로 돌아갑니다. 게임이나 다른 모드의 기존 단축키와 겹치지 않게 선택하세요.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "H",
+          "R",
+          "Y",
+          "Enter",
+          "B",
+          "C",
+          "F",
+          "G",
+          "J",
+          "K",
+          "L",
+          "M",
+          "N",
+          "P",
+          "T",
+          "U",
+          "V",
+          "X",
+          "Z",
+          "F2",
+          "F3",
+          "F4",
+          "F6",
+          "F8",
+          "F10",
+          "F11"
+        ]
+      }
+    },
+    {
+      "id": "iExit:Support",
+      "text": "취소 / 관전 종료",
+      "type": "dropdown",
+      "help": "중복 시 네 키가 기본값으로 돌아갑니다. 게임이나 다른 모드의 기존 단축키와 겹치지 않게 선택하세요.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "H",
+          "R",
+          "Y",
+          "Enter",
+          "B",
+          "C",
+          "F",
+          "G",
+          "J",
+          "K",
+          "L",
+          "M",
+          "N",
+          "P",
+          "T",
+          "U",
+          "V",
+          "X",
+          "Z",
+          "F2",
+          "F3",
+          "F4",
+          "F6",
+          "F8",
+          "F10",
+          "F11"
+        ]
+      }
+    },
+    {
+      "id": "iConfirm:Support",
+      "text": "포격 확정",
+      "type": "dropdown",
+      "help": "중복 시 네 키가 기본값으로 돌아갑니다. 게임이나 다른 모드의 기존 단축키와 겹치지 않게 선택하세요.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "H",
+          "R",
+          "Y",
+          "Enter",
+          "B",
+          "C",
+          "F",
+          "G",
+          "J",
+          "K",
+          "L",
+          "M",
+          "N",
+          "P",
+          "T",
+          "U",
+          "V",
+          "X",
+          "Z",
+          "F2",
+          "F3",
+          "F4",
+          "F6",
+          "F8",
+          "F10",
+          "F11"
+        ]
+      }
+    }
+  ]
+}

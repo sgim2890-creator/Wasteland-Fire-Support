@@ -33,6 +33,7 @@ struct CameraAudit{
  bool live{},half{},almost{},top{},entered{};
  int wrongSign{};
  void log(const char* tag){
+  if(!cfg.Diagnostics&&!cfg.VerboseLogging)return;
   ControlSample s;
   P root=accessible(s.cam,0x30)?mem<P>(s.cam,0x20):0;
   Lens l(root);
@@ -70,14 +71,16 @@ struct CameraAudit{
   }
  }
  void begin(){
-  before.emplace();live=true;half=almost=top=entered=false;wrongSign=0;after=next=0;
+  if(cfg.Diagnostics||cfg.VerboseLogging)before.emplace();else before.reset();
+  live=true;half=almost=top=entered=false;wrongSign=0;after=next=0;
+  if(!before)return;
   log("PRE_ACTIVATION");
   record("camera configuration height=%.1f down=%.1f transition=%.2f hold95=%d skipEnter=%d postRequested=%d fadeRequested=%d effectsRequested=%d no WFS image effects installed",
     cfg.Altitude,cfg.angle,cfg.Ascent,cfg.hold95,cfg.holdTop,cfg.post,cfg.fade,cfg.effects);
  }
  void exit(){
   if(!live)return;
-  live=false;log("PLAYER_RESTORE");after=now()+1;
+  live=false;if(before){log("PLAYER_RESTORE");after=now()+1;}
  }
  void check(double t){
   if(!live&&after>0&&t>=after){
@@ -85,6 +88,7 @@ struct CameraAudit{
   }
  }
  void sample(double t){
+  if(!before)return;
   double f=(t-obs.begin)/cfg.Ascent;
   if(f>=.5&&!half){half=true;log("CAMERA_ASCENT_50");}
   if(f>=.95&&!almost){almost=true;log("CAMERA_ASCENT_95");}

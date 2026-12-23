@@ -1,0 +1,57 @@
+Wasteland Fire Support 0.2.0 Stable | Credits and references
+Original release by sgim2890-creator
+https://github.com/sgim2890-creator/Wasteland-Fire-Support
+Design, gameplay decisions, in-game testing, feedback and four Korean voice recordings by the mod author. OpenAI Codex assisted with substantial C++ implementation, tests, debugging and writing. https://openai.com/codex/
+
+Required separately | No game files or prerequisite packages included
+Fallout 4 — Bethesda Game Studios / Bethesda Softworks. Local engine and explosion form 000AE812. Proprietary.
+https://store.steampowered.com/eula/377160_eula_0?eulaLang=english
+F4SE 0.7.9 — Ian Patterson, Stephen Abel, Brendan Borthwick. Local plugin interface declarations for messaging and saves. Follow the authors’ restrictions on redistribution and modified packages.
+https://f4se.silverlock.org/
+https://github.com/ianpatt/f4se/blob/master/f4se/PluginAPI.h
+https://github.com/ianpatt/f4se/blob/master/f4se_readme.txt
+Address Library for F4SE Plugins — Ryan (Fudgyduff). Runtime address checks. No general reupload permission.
+https://www.nexusmods.com/fallout4/mods/47327
+
+Used to build the DLL
+Microsoft Visual Studio 2022, MSVC and Windows SDK — compiler, statically linked C/C++ runtime, system API imports. Microsoft product terms apply.
+https://visualstudio.microsoft.com/license-terms/vs2022-ga-community/
+https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+Microsoft STL — Apache 2.0 with LLVM exception. https://github.com/microsoft/STL/blob/main/LICENSE.txt
+CMake — Kitware and contributors. BSD 3-Clause. Build generation only. https://cmake.org/licensing/
+
+Technical references | No CommonLibF4 build dependency identified
+MIT — Copyright (c) 2019 ryan-rsm-mckenzie. See NOTICE.txt or ThirdPartyLicenses/CommonLibF4_MIT.txt for the full terms.
+Ryan McKenzie — engine interfaces. https://github.com/Ryan-rsm-McKenzie/CommonLibF4
+alandtse — projectile and explosion layouts. https://github.com/alandtse/CommonLibF4
+Zzyxz — physics picks and events. https://github.com/Zzyxz/CommonLibF4RD
+brunocatani — Havok notes for comparison. https://github.com/brunocatani/CommonLibF4VR
+LucaDotGit — camera, timing, controls and scene structures. GPL-3.0-or-later with specific exceptions.
+https://github.com/LucaDotGit/CommonLibF4
+https://github.com/LucaDotGit/CommonLibF4/blob/main/EXCEPTIONS.md
+Modern ADS — local camera and build reference. No verified public URL or license.
+
+Research only | No code or assets from these mods included
+Permissions below are limited notes about the original pages. Consult the authors before reusing their work. Unknown terms do not establish permission.
+Camera and controls
+powerofthree’s Photo Mode — powerofthree. Credit conditions. https://www.nexusmods.com/fallout4/mods/88106
+powerofthree’s Photo Mode AE — thecursedcometh. Credit and sales restrictions. https://www.nexusmods.com/fallout4/mods/110855
+FO4 Photo Mode — reg2k (registrator2000). Ask before reuse. https://www.nexusmods.com/fallout4/mods/49997
+UI, targeting and scripting
+HUDFramework — registrator2000. Terms unverified. https://www.nexusmods.com/fallout4/mods/20309
+F4SEMenuFramework — DCCStudios. Terms unverified. https://github.com/DCCStudios/F4SEMenuFramework
+Pipboy Map to Papyrus — alegendv1, Scriv credited on the page. Example permissions only. https://www.nexusmods.com/fallout4/mods/84175
+Garden of Eden Papyrus Script Extender — LarannKiar. Terms unverified. https://www.nexusmods.com/fallout4/mods/74160
+Fire support and aircraft
+PreWar Binoculars - Call in Fire Support — Sars99. Credit required for permitted reuse, no reupload. https://www.nexusmods.com/fallout4/mods/48809
+Artillery Grenades — Sardiner. Check individual asset permissions. https://www.nexusmods.com/fallout4/mods/48032
+Flyable Personal Vertibird — PJMail. Prior permission. https://www.nexusmods.com/fallout4/mods/47187
+
+Prisma UI by StarkMP, Fallout 4 port by NomadsReach. External framework, plugin SDK interface only. See PrismaUI-LICENSE.md.
+https://github.com/NomadsReach/framework-F4-Conversion
+
+Mod Configuration Menu (registrator2000 and contributors) — external dependency for settings, no MCM runtime redistributed.
+https://www.nexusmods.com/fallout4/mods/21497
+Caprica by Orvid and contributors — Papyrus instruction format reference only. No compiler or compiler source included.
+https://github.com/Orvid/Caprica
+WFS_Support.esp adds only new forms. The workshop check reads local Fallout 4 forms. The alternate effect references installed game sounds, models and effects. No game assets packaged.

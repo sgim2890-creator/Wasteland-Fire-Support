@@ -1,0 +1,5 @@
+Wasteland Fire Support is an unofficial fan-made mod by the author of this release. It is not affiliated with, endorsed by or supported by Bethesda Game Studios, Bethesda Softworks, ZeniMax Media, Microsoft or their affiliates. Fallout 4 and its trademarks and game assets belong to their respective owners.
+
+THIS MATERIAL IS NOT MADE, GUARANTEED OR SUPPORTED BY THE PUBLISHER OF THE SOFTWARE OR ITS AFFILIATES.
+
+Back up your saves and their matching F4SE co-saves before installing. Test on a separate save. This native plugin changes the camera, controls and game speed during targeting. Conflicts or errors may cause stuck controls, slow motion, crashes or save damage. Live strikes can harm you, companions and settlers. Compatibility with every setup cannot be guaranteed. If a problem persists, close the game, disable the mod and return to a known good backup.

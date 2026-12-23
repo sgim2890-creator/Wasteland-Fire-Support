@@ -69,7 +69,7 @@ bool bind(const char* path){
  {2228517,0xc1e820},{2236622,0xe23850},{2200263,0x4cab60},{2277770,0x1878c50},
  {2277771,0x1878c70},{2192040,0x2cfd20},{2236642,0xe25970},{2201833,0x531490},{2229968,0xc7bba0},
  {4471522,0x1e02a0},{2267872,0x1657de0},{2267874,0x1658240},{4796297,0x30e88b0},
- {2268244,0x16688c0},{2268263,0x166a620},{2268272,0x166ad20}};
+ {2268244,0x16688c0},{2268263,0x166a620},{2268265,0x166a7b0},{2268272,0x166ad20}};
  FILE* fp{};
  if(fopen_s(&fp,path,"rb"))return false;
  P n{};Addr a{};
@@ -88,18 +88,45 @@ P manager(){return ptr(0x30e88b0);}
 bool hostile(P a,P p){return !(mem<U>(a,0x2d0)&(1u<<26))&&call<bool>(0xc7bba0,a,p);}
 bool exterior(P c){return c&&!(mem<BYTE>(c,0x40)&1)&&mem<BYTE>(c,0x44)==8&&mem<P>(c,0xd0)&&mem<P>(c,0xc8);}
 #include "optics.h"
+// Scoped to one synchronous grid walk. No cached pointer survives a tick.
+struct ReadRegions{
+ struct Span{P first{},end{};};
+ array<Span,8> recent{};
+ unsigned cursor{};
+ bool has(P a,size_t bytes){
+  if(a<65536||a%8||a>UINTPTR_MAX-bytes)return false;
+  for(auto r:recent)if(a>=r.first&&a+bytes<=r.end)return true;
+  MEMORY_BASIC_INFORMATION m{};
+  if(!VirtualQuery((void*)a,&m,sizeof m)||m.State!=MEM_COMMIT||
+     (m.Protect&(PAGE_GUARD|PAGE_NOACCESS))||!(m.Protect&0xee))return false;
+  Span r{P(m.BaseAddress),P(m.BaseAddress)+m.RegionSize};
+  recent[cursor++%recent.size()]=r;
+  return a+bytes<=r.end;
+ }
+};
 struct Grid{
+ ReadRegions regions;
+ P previous{};
  P cells{};U n{};
  Grid(){
-  P tes=ptr(0x32dd158),g=tes?mem<P>(tes,0x18):0;
-  if(g){cells=mem<P>(g,0x18);U s=mem<U>(g,0x10);if(cells&&s<=31)n=s*s;}
+  P tes=ptr(0x32dd158),g=regions.has(tes,0x20)?mem<P>(tes,0x18):0;
+  if(regions.has(g,0x20)){cells=mem<P>(g,0x18);U s=mem<U>(g,0x10);if(s&&s<=31&&regions.has(cells,s*s*sizeof(P)))n=s*s;}
  }
- P at(U i){return mem<P>(cells,i*8);}
+ P at(U i){
+  if(i>=n)return 0;
+  P cell=mem<P>(cells,i*8);return regions.has(cell,0xd8)?cell:0;
+ }
  P find(V v,P world){
+  if(!world||!finiteVec(v))return 0;
+  double x=floor(double(v.x)/4096),y=floor(double(v.y)/4096);
+  auto matches=[&](P c){
+   if(!exterior(c)||mem<P>(c,0xc8)!=world)return false;
+   P xy=mem<P>(c,0x50);
+   return regions.has(xy,8)&&mem<int>(xy)==x&&mem<int>(xy,4)==y;
+  };
+  if(previous&&matches(previous))return previous;
   for(U i=0;i<n;i++){
-   P c=at(i);if(!exterior(c)||mem<P>(c,0xc8)!=world)continue;
-   P d=mem<P>(c,0x50);
-   if(d&&mem<int>(d)==floor(v.x/4096)&&mem<int>(d,4)==floor(v.y/4096))return c;
+   P c=at(i);if(c!=previous&&matches(c)){previous=c;return c;}
   }
   return 0;
  }
@@ -174,11 +201,38 @@ bool trace(V from,P world,V& out,V dir={0,0,-1}){
 }
 struct Array{P* data;U cap,pad,size,pad2;bool sane()const{return size<=cap&&size<100000&&(!size||data);}};
 static_assert(sizeof(Array)==24);
+P batterySignal(){
+ P d=ptr(0x30e7100);if(!d)return 0;
+ if(!accessible(d,0x68+24*0xc))return 0;
+ ReadRegions region;
+ auto list=mem<Array>(d,0x68+24*0x0b);
+ if(!list.sane()||!accessible(P(list.data),list.size*sizeof(P)))return 0;
+ for(U i=0;i<list.size;i++){
+  P a=list.data[i];
+  if(!region.has(a,0x38)||(mem<U>(a,0x14)&0xfff)!=0x800||mem<BYTE>(a,0x1a)!=0x0b)continue;
+  P name=mem<P>(a,0x20);
+  if(accessible(name,sizeof("WFS030_BatterySignal"))&&!strcmp((const char*)name,"WFS030_BatterySignal")&&accessible(a,0x38,true))return a;
+ }
+ return 0;
+}
 P explosion(){
  P d=ptr(0x30e7100);if(!d)return 0;
+ if(!accessible(d,0x68+24*0x5b))return 0;
+ U wanted=0xae812;
+ if(cfg.damage!=200){
+  P a=batterySignal();if(!a)return 0;
+  wanted=mem<U>(a,0x14)+2;
+ }
  auto& forms=mem<Array>(d,0x68+24*0x5a);
- if(forms.sane())for(U i=0;i<forms.size;i++){
-  P a=forms.data[i];if(a&&mem<U>(a,0x14)==0xae812&&mem<BYTE>(a,0x1a)==0x5a)return a;
+ ReadRegions region;
+ if(forms.sane()&&region.has(P(forms.data),forms.size*sizeof(P)))for(U i=0;i<forms.size;i++){
+  P a=forms.data[i];if(region.has(a,0x130)&&mem<U>(a,0x14)==wanted&&mem<BYTE>(a,0x1a)==0x5a){
+   if(wanted!=0xae812){
+    if(!accessible(a,0x148,true))return 0;
+    mem<float>(a,0x120)=float(cfg.damage);
+   }
+   return a;
+  }
  }
  return 0;
 }
@@ -205,18 +259,18 @@ bool safe(V target,P form,bool approval=false){
  for(U i=0;i<grid.n;i++){
   P c=grid.at(i);if(!exterior(c)||mem<P>(c,0xc8)!=mem<P>(mem<P>(p,0xb8),0xc8))continue;
   P xy=mem<P>(c,0x50);
-  if(xy){
+  if(grid.regions.has(xy,8)){
    float x=float(mem<int>(xy))*4096.f,y=float(mem<int>(xy,4))*4096.f;
    if(target.x+warningRadius<x||target.x-warningRadius>x+4096||
       target.y+warningRadius<y||target.y-warningRadius>y+4096)continue;
   }
-  auto& refs=mem<Array>(c,0x70);if(!refs.sane()){
+  auto refs=mem<Array>(c,0x70);if(!refs.sane()||(refs.size&&!grid.regions.has(P(refs.data),refs.size*sizeof(P)))){
    if(approval)continue;
    return deny("S05 invalid protection scan");
   }
   for(U j=0;j<refs.size;j++){
    P a=refs.data[j];
-   if(a&&a!=p&&mem<BYTE>(a,0x1a)==0x41&&dist(target,mem<V>(a,0xd0))<=warningRadius&&!hostile(a,p)){
+   if(a!=p&&grid.regions.has(a,0x1b)&&mem<BYTE>(a,0x1a)==0x41&&grid.regions.has(a,0x2d4)&&dist(target,mem<V>(a,0xd0))<=warningRadius&&!hostile(a,p)){
     bool companion=(mem<U>(a,0x2d0)&(1u<<26))!=0;
     if(approval){
      nearbyFriendly=true;return true;
@@ -318,7 +372,11 @@ struct Ownership{
   }
   writeSpeed(wanted);
  }
- static constexpr U mask=0xee7;
+ // Movement, look, actions, menus, MainFour and combat. Preserve console.
+ static constexpr U mask=0xfef;
+ // OtherInputEvents: activation, POV, VATS, favorites, running, sprint.
+ static constexpr U otherMask=0x53a;
+ U layerOther{};
  U initialMask{},forceBefore{},forceOtherBefore{},layerMask{};
  P forceManager{};
  bool touchedFree{},checkedBegin{},flipped{};
@@ -343,7 +401,9 @@ struct Ownership{
   return false;
  }
  void controls(bool enable){
-  if(layerMask)call<bool>(0x166a620,input,mem<U>(layer),layerMask,enable,3);
+  const U id=mem<U>(layer);
+  if(layerMask)call<bool>(0x166a620,input,id,layerMask,enable,3);
+  if(layerOther)call<bool>(0x166a7b0,input,id,layerOther,enable,3);
  }
  void restoreSpeed(){
   if(slow){
@@ -362,7 +422,7 @@ struct Ownership{
   }
  }
  void restore(){
-  if(cam&&timed&&entryGain!=1)verifyUntil=now()+1;
+  if(cam&&timed&&!verifyUntil)verifyUntil=now()+(entryGain==1?.25:1.);
   active=false;restoreSpeed();
   if(cam){
    try{
@@ -403,10 +463,12 @@ struct Ownership{
      controls(true);
      auto& layers=mem<Array>(input,0x130);U i=mem<U>(layer);
      locked=layers.sane()&&i<layers.size&&accessible(P(layers.data),layers.size*8ull)&&
-      (U(layers.data[i])&layerMask)!=layerMask;
+      ((U(layers.data[i])&layerMask)!=layerMask||
+        (U(layers.data[i]>>32)&layerOther)!=layerOther);
     }else locked=false;
    }catch(...){record("input restore failed");}
   }
+  if(!locked)layerMask=layerOther=0;
   if(!locked&&layer&&!ownsInput()){record("stale layer detached");layer=0;}
   if(!locked&&layer){
    try{P oldLayer=layer;layer=0;call<U>(0x166ad20,oldLayer);}
@@ -421,10 +483,10 @@ struct Ownership{
  }
  bool take(P c,P parent,bool cameraOnly=false){
   failure="none";timeFault=false;
-  bool cameraOn=cfg.Camera,inputOn=cfg.InputBlock,timeOn=cfg.TimeScale&&!cameraOnly;
+  bool cameraOn=cfg.Camera,inputOn=cfg.InputBlock,timeOn=cfg.TimeScale&&!cameraOnly&&cfg.Slow<1.f;
   step("BEFORE ownership validation");
   if(cam||locked||slow||!c||!exterior(parent))return reject("ownership pending or cell not exterior");
-  checkedBegin=touchedFree=flipped=false;layerMask=0;
+  checkedBegin=touchedFree=flipped=false;layerMask=layerOther=0;
   original=mem<P>(c,0x28);freeState=mem<P>(c,0xf8);
   if(!original||(cameraOn&&(!stateOK(freeState,c,3)||!cameraOK(c)))||
     (original!=mem<P>(c,0xe0)&&original!=mem<P>(c,0x120)))return reject("invalid first/third/free camera state");
@@ -452,6 +514,7 @@ struct Ownership{
   if(!layers.sane()||!accessible(P(layers.data),layers.size*8ull)||mem<U>(layer)>=layers.size)return reject("layer index outside manager");
   initialMask=U(layers.data[mem<U>(layer)])&mask;
   layerMask=initialMask;
+  layerOther=U(layers.data[mem<U>(layer)]>>32)&otherMask;
   step("AFTER input layer allocation");
   }
   if(cameraOn){
@@ -467,6 +530,11 @@ struct Ownership{
   if(!ownsInput())return reject("layer lost after camera change");
   step("BEFORE input block");
   locked=true;controls(false);guardFreeInput();
+  if(!ownsInput())return reject("input layer changed during lock");
+  const auto& applied=mem<Array>(input,0x130);
+  U slot=mem<U>(layer);
+  if(!applied.sane()||slot>=applied.size||!accessible(P(applied.data),applied.size*8ull)||
+     (applied.data[slot]&(P(layerOther)<<32|layerMask)))return reject("tactical input layer incomplete");
   if((mem<U>(input,0x118)|mem<U>(input,0x120))&0x41){
    record("07 input enabled=%08X forced=%08X",mem<U>(input,0x118),mem<U>(input,0x120));
    return reject("movement or attack still enabled");
