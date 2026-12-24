@@ -1,0 +1,25 @@
+Artillery_Request_01.wav  nate  여기는 장군이다. 지정 좌표에 포격 지원을 요청한다.
+Artillery_Request_02.wav  nate  좌표를 전송한다. 포격 지원을 부탁하지.
+Vertibird_Request_01.wav  nate  레이븐 편대, 항공 지원을 요청한다.
+Radio_Open_01.wav  operator  장군님, 여기는 캐슬입니다. 말씀하십시오.
+Artillery_CoordinatesConfirmed_01.wav  operator  포병대에 좌표를 전달했습니다. 잠시 대기하십시오.
+Artillery_Incoming_01.wav  operator  장군님! 탄착 임박했습니다!
+Artillery_Ready_01.wav  chief  전 포대! 사격 준비!
+Artillery_Ready_02.wav  chief  좌표 확인! 전 포문 장전하라!
+Artillery_Fire_01.wav  chief  일제 사격! 발사!
+Vertibird_Approaching_01.wav  raven  장군님, 고개 좀 숙이고 계십시오. 금방 끝납니다.
+Vertibird_Entering_01.wav  raven  레이븐 편대, 목표 육안 확인. 전 기체, 무장 안전장치 해제.
+Vertibird_Firing_01.wav  raven  전 기체, 공격 개시.
+Radio_Close_01.wav  operator  캐슬, 통신 종료합니다.
+Support_Request_01.wav  nate  좋아, 슬슬 큰 녀석들을 꺼낼 시간이군.
+Support_Accepted_01.wav  operator  수신 양호합니다. 좌표 확인했습니다.
+Support_Denied_01.wav  operator  장군님, 지금은 지원이 어렵습니다. 좌표를 확인하십시오.
+Support_Cancelled_01.wav  operator  지원 요청 취소 확인했습니다.
+Support_Completed_01.wav  operator  임무 완료. 다음 명령을 기다리겠습니다.
+Artillery_Received_01.wav  operator  장군님, 좌표를 보내 주십시오.
+Artillery_Impact_01.wav  chief  초탄 명중!
+Artillery_Complete_01.wav  chief  사격 중지! 전 포대 대기!
+Vertibird_Confirmed_01.wav  raven  여기는 레이븐. 좌표 확인했습니다, 장군님.
+Vertibird_GunsReady_01.wav  raven  전 기체, 무장 상태 확인. 공격 대기.
+Vertibird_AttackComplete_01.wav  raven  목표 지점 통과. 공격 종료.
+Vertibird_Returning_01.wav  raven  레이븐 편대, 귀환한다.

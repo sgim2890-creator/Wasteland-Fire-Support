@@ -111,7 +111,7 @@
     },
     {
       "id": "iRadio:Support",
-      "text": "무전 음량 (%)",
+      "text": "한국어 음성 음량",
       "type": "slider",
       "help": "",
       "valueOptions": {
@@ -213,7 +213,7 @@
     },
     {
       "id": "iExit:Support",
-      "text": "취소 / 관전 종료",
+      "text": "임무 취소",
       "type": "dropdown",
       "help": "중복 시 네 키가 기본값으로 돌아갑니다. 게임이나 다른 모드의 기존 단축키와 겹치지 않게 선택하세요.",
       "valueOptions": {
@@ -250,7 +250,7 @@
     },
     {
       "id": "iConfirm:Support",
-      "text": "포격 확정",
+      "text": "선택 / 공격 확정",
       "type": "dropdown",
       "help": "중복 시 네 키가 기본값으로 돌아갑니다. 게임이나 다른 모드의 기존 단축키와 겹치지 않게 선택하세요.",
       "valueOptions": {
@@ -283,6 +283,602 @@
           "F10",
           "F11"
         ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "일반"
+    },
+    {
+      "id": "iMaster:Support",
+      "text": "지원사용",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iDefaultSupport:Support",
+      "text": "기본지원",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "포격",
+          "버티버드"
+        ]
+      }
+    },
+    {
+      "id": "iRemember:Support",
+      "text": "마지막선택기억",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "카메라"
+    },
+    {
+      "id": "iCinema:Support",
+      "text": "자동연출",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "포격"
+    },
+    {
+      "id": "iFollow:Support",
+      "text": "첫포탄추적",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iOverview:Support",
+      "text": "전체관측",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iImpactSlowMs:Support",
+      "text": "착탄감속(ms)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 700,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGapMs:Support",
+      "text": "첫발이후간격(ms)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 500,
+        "max": 4000,
+        "step": 1
+      }
+    },
+    {
+      "id": "iFlash:Support",
+      "text": "섬광강도",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 80,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "카메라"
+    },
+    {
+      "id": "iZoom:Support",
+      "text": "시야각변화",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 24,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "버티버드"
+    },
+    {
+      "id": "iAir:Support",
+      "text": "편대사용",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iShips:Support",
+      "text": "기체수",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 3,
+        "step": 1
+      }
+    },
+    {
+      "id": "iVelocity:Support",
+      "text": "속도(m/s)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 10,
+        "max": 80,
+        "step": 1
+      }
+    },
+    {
+      "id": "iFlightHeight:Support",
+      "text": "고도(m)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 18,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iSpacing:Support",
+      "text": "간격(m)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 22,
+        "max": 60,
+        "step": 1
+      }
+    },
+    {
+      "id": "iWidth:Support",
+      "text": "공격폭(m)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 5,
+        "max": 40,
+        "step": 1
+      }
+    },
+    {
+      "id": "iLength:Support",
+      "text": "경로길이(m)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 20,
+        "max": 140,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGunDamage:Support",
+      "text": "피해량",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 1000,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "성능"
+    },
+    {
+      "id": "iQuality:Support",
+      "text": "기관포 효과 품질",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "저사양",
+          "일반",
+          "고품질",
+          "사용자 지정"
+        ]
+      }
+    },
+    {
+      "id": "iTracers:Support",
+      "text": "예광탄 수 (현재 HUD 미적용)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 6,
+        "step": 1
+      }
+    },
+    {
+      "id": "iDust:Support",
+      "text": "지면 효과 (현재 HUD 미적용)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 10,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "오디오"
+    },
+    {
+      "id": "iEngineVolume:Support",
+      "text": "로터 및 엔진 음량",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iRing:Support",
+      "text": "이명효과",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "디버그"
+    },
+    {
+      "id": "iTelemetry:Support",
+      "text": "카메라및객체정보",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "연출 및 무전 세부 설정"
+    },
+    {
+      "id": "iVoiceOn:Support",
+      "text": "한국어 무전 사용",
+      "type": "dropdown",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iSubtitles:Support",
+      "text": "자막 표시",
+      "type": "dropdown",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iSkip:Support",
+      "text": "우클릭 관전 건너뛰기",
+      "type": "dropdown",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iAfterMs:Support",
+      "text": "포격 후 관측 시간 (ms)",
+      "type": "slider",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 8000,
+        "step": 50
+      }
+    },
+    {
+      "id": "iShake:Support",
+      "text": "진동 강도 (0.01도)",
+      "type": "slider",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 300,
+        "step": 1
+      }
+    },
+    {
+      "id": "iBlast:Support",
+      "text": "착탄 입자 효과 (%)",
+      "type": "slider",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 300,
+        "step": 1
+      }
+    },
+    {
+      "id": "iShotMin:Support",
+      "text": "최소 탄착 간격 (ms)",
+      "type": "slider",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 100,
+        "max": 5000,
+        "step": 50
+      }
+    },
+    {
+      "id": "iShotMax:Support",
+      "text": "최대 탄착 간격 (ms)",
+      "type": "slider",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 100,
+        "max": 8000,
+        "step": 50
+      }
+    },
+    {
+      "type": "section",
+      "text": "회전 날개"
+    },
+    {
+      "id": "iRotor:Support",
+      "text": "프로펠러 회전",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iRpm:Support",
+      "text": "로터 속도 (RPM)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 60,
+        "max": 240,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "편대 관측 · 휠 클릭으로 거리 복구"
+    },
+    {
+      "id": "iFreeZoom:Support",
+      "text": "버티버드 자유 줌",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iAirDistance:Support",
+      "text": "기본 관측 거리 (m)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 95,
+        "max": 420,
+        "step": 1
+      }
+    },
+    {
+      "id": "iZoomLo:Support",
+      "text": "최소 거리 (%)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 25,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iZoomHi:Support",
+      "text": "최대 거리 (%)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 100,
+        "max": 500,
+        "step": 1
+      }
+    },
+    {
+      "id": "iZoomStepRatio:Support",
+      "text": "휠 감도 (%)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 3,
+        "max": 50,
+        "step": 1
+      }
+    },
+    {
+      "id": "iZoomEase:Support",
+      "text": "줌 보간 시간 (ms)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 40,
+        "max": 800,
+        "step": 1
+      }
+    },
+    {
+      "id": "iKeepZoom:Support",
+      "text": "마지막 줌 기억",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "한국어 음성 팩"
+    },
+    {
+      "id": "iPlayerVoice:Support",
+      "text": "네이트 직접 발화",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iRadioFilter:Support",
+      "text": "수신 무전 필터",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iNoise:Support",
+      "text": "무전 잡음 강도 (%)",
+      "type": "slider",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
       }
     }
   ]

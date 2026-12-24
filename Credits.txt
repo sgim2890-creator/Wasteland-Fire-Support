@@ -1,7 +1,7 @@
-Wasteland Fire Support 0.2.0 Stable | Credits and references
+Wasteland Fire Support 3.5.2 Classic | Credits and references
 Original release by sgim2890-creator
 https://github.com/sgim2890-creator/Wasteland-Fire-Support
-Design, gameplay decisions, in-game testing, feedback and four Korean voice recordings by the mod author. OpenAI Codex assisted with substantial C++ implementation, tests, debugging and writing. https://openai.com/codex/
+Design, gameplay decisions, previous playtesting, feedback and the four earlier v0.2.0 recordings by the mod author. OpenAI Codex assisted with substantial C++ implementation, tests, debugging and writing. https://openai.com/codex/
 
 Required separately | No game files or prerequisite packages included
 Fallout 4 — Bethesda Game Studios / Bethesda Softworks. Local engine and explosion form 000AE812. Proprietary.
@@ -21,7 +21,7 @@ Microsoft STL — Apache 2.0 with LLVM exception. https://github.com/microsoft/S
 CMake — Kitware and contributors. BSD 3-Clause. Build generation only. https://cmake.org/licensing/
 
 Technical references | No CommonLibF4 build dependency identified
-MIT — Copyright (c) 2019 ryan-rsm-mckenzie. See NOTICE.txt or ThirdPartyLicenses/CommonLibF4_MIT.txt for the full terms.
+MIT — Copyright (c) 2019 ryan-rsm-mckenzie. See NOTICE.txt for the full terms.
 Ryan McKenzie — engine interfaces. https://github.com/Ryan-rsm-McKenzie/CommonLibF4
 alandtse — projectile and explosion layouts. https://github.com/alandtse/CommonLibF4
 Zzyxz — physics picks and events. https://github.com/Zzyxz/CommonLibF4RD
@@ -47,7 +47,7 @@ PreWar Binoculars - Call in Fire Support — Sars99. Credit required for permitt
 Artillery Grenades — Sardiner. Check individual asset permissions. https://www.nexusmods.com/fallout4/mods/48032
 Flyable Personal Vertibird — PJMail. Prior permission. https://www.nexusmods.com/fallout4/mods/47187
 
-Prisma UI by StarkMP, Fallout 4 port by NomadsReach. External framework, plugin SDK interface only. See PrismaUI-LICENSE.md.
+Prisma UI by StarkMP, Fallout 4 port by NomadsReach. External framework, plugin SDK interface only. See sdk/PrismaUI-LICENSE.md.
 https://github.com/NomadsReach/framework-F4-Conversion
 
 Mod Configuration Menu (registrator2000 and contributors) — external dependency for settings, no MCM runtime redistributed.
@@ -55,3 +55,8 @@ https://www.nexusmods.com/fallout4/mods/21497
 Caprica by Orvid and contributors — Papyrus instruction format reference only. No compiler or compiler source included.
 https://github.com/Orvid/Caprica
 WFS_Support.esp adds only new forms. The workshop check reads local Fallout 4 forms. The alternate effect references installed game sounds, models and effects. No game assets packaged.
+
+WFS Classic
+Korean synthetic radio generated with ElevenLabs. The earlier four recordings are not bundled.
+Original WFS UI, settings, quest assembler, captions and plugin by the WFS project.
+See ASSET_LICENSE.md for audio and game asset terms. System fonts are not redistributed.

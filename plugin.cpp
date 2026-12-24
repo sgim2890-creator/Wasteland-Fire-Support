@@ -5,6 +5,9 @@
 #include <optional>
 #include "camera_log.h"
 #include "settings.h"
+#include "world.h"
+#include "rocket.h"
+#include "target_camera.h"
 struct API{U se,runtime,editorVersion,editor;void*(*query)(U);U(*handle)();};
 struct Message{const char* sender;U type,len;void* data;};
 struct Messages{U version;bool(*listen)(U,const char*,void(*)(Message*));};
@@ -18,6 +21,7 @@ struct Metadata{U data,plugin;char name[256],author[256];U address=4,layout=0,ve
 static_assert(sizeof(Metadata)==1116);
 atomic_bool ready{},dead{};
 atomic<double> excludedUntil{};
+#include "damage.h"
 mutex eventLock;
 vector<U> deaths;
 atomic_bool killsPending{};
@@ -28,6 +32,7 @@ struct Listener{
   try{
    if(!ready||!accessible(e.victim,0x1b))return 0;
    P p=player();if(!accessible(p,0x140))return 0;
+   if(now()<excludedUntil.load())record("death victim=%08X killerPlayer=%d final=%d",mem<U>(e.victim,0x14),e.killer==p,e.final);
    if(e.victim==p){dead=true;return 0;}
    if(e.killer==p&&now()>=excludedUntil&&mem<BYTE>(e.victim,0x1a)==0x41&&accessible(e.victim,0x2d4)&&hostile(e.victim,p)){
     lock_guard guard(eventLock);
@@ -64,7 +69,7 @@ bool subscribe(){
  mem<U>(s)=0;InterlockedExchange(&count,0);
  return ok;
 }
-enum class Phase{Idle,Requesting,Ascending,Targeting,TargetConfirmed,Spectating,Returning,Cleanup};
+enum class Phase{Idle,Selecting,Requesting,Ascending,Targeting,TargetConfirmed,Spectating,Returning,Cleanup};
 Phase phase=Phase::Idle;
 struct Trigger{
  bool down{},armed{},blocked{};
@@ -86,12 +91,12 @@ struct Trigger{
   if(down)return false;
   down=true;++edges;
   bool released=armed;armed=false;
-  bool debounce=t-lastEdge<.5;lastEdge=t;
+  bool debounce=t-lastEdge<.25;lastEdge=t;
   if(!released||debounce||!allowed||blocked){
    ++ignored;report(!released?"release-required":debounce?"debounce":blocked?"interlock":"busy/inactive",t);
    return false;
   }
-  ++requests;report("down",t,true);return true;
+  ++requests;if(cfg.Diagnostics||cfg.VerboseLogging)report("down",t,true);return true;
  }
  void fault(double t,const char* why,bool severe=false){
   if(severe||t-lastFailure<3)blocked=true;
@@ -99,7 +104,7 @@ struct Trigger{
  }
 } trigger;
 void transition(Phase next,const char* why="normal"){
- static const char* phaseNames[]={"Idle","Requesting","Ascending","Targeting","TargetConfirmed","Spectating","Returning","Cleanup"};
+ static const char* phaseNames[]={"Idle","Selecting","Requesting","Ascending","Targeting","TargetConfirmed","Spectating","Returning","Cleanup"};
  if(next!=phase)record("phase %s -> %s reason=%s strike=%d view=%d returning=%d",phaseNames[int(phase)],phaseNames[int(next)],why,strike.active,view.active,view.returning);
  phase=next;
 }
@@ -110,7 +115,7 @@ double nextPick{};
 void releaseSessionData(){
  if(own.active||strike.active||own.cam||own.locked||own.slow)return;
  own.cell=own.world=own.original=own.freeState=own.forceManager=0;
- obs={};view={};mark=markerPos=lastOrigin=lastDirection={};nextPick=0;
+ sortie.reset();obs={};view={};mark=markerPos=lastOrigin=lastDirection={};nextPick=0;
  draft={};strike.plan={};strike.center={};strike.next=0;strike.warned=false;
 }
 enum class Mode{full,cameraOnly,targetOnly};
@@ -128,7 +133,7 @@ void notify(const char* text){
 }
 bool firstRay{},firstUpdate{},firstHud{},noticeQueued{};
 void supportMessage(const char* line){
- record("battery %s",line);
+ radio.add(Support_Denied);record("battery %s",line);
  if(cfg.HUD)call<void>(0xa37270,line,static_cast<const char*>(nullptr),false,false);
 }
 struct BatteryCheck{
@@ -181,15 +186,18 @@ bool balanceOnly(bool request,bool preview,double t){
   supportMessage(line);return true;
  }
  record("05 H denied charges=%d cooldown=%.2f no camera/input/time/audio/window",progress.charges,max(0.,progress.until-t));
- noticeQueued=cfg.HUD&&cfg.Overlay;
+ radio.add(Support_Denied);noticeQueued=cfg.HUD&&cfg.Overlay;
  return true;
 }
-bool snapshotOK(P p,P c,P u){
- if(!accessible(p,0x140)||!accessible(c,0x1b0)||!accessible(u,0x1f8)||
-    mem<U>(p,0x14)!=0x14||mem<BYTE>(p,0x1a)!=0x41||!accessible(mem<P>(p,0xf0),8)||
-    !accessible(mem<P>(p,0xb8),0xd8)||!cameraOK(c))return false;
+// Do not cache pointers or page permissions across an engine call.
+bool snapshotFieldsOK(P p,P c){
+ if(mem<U>(p,0x14)!=0x14||mem<BYTE>(p,0x1a)!=0x41||!accessible(mem<P>(p,0xf0),8)||
+    !accessible(mem<P>(p,0xb8),0xd8)||!cameraFieldsOK(c))return false;
  V a=mem<V>(p,0xd0);
  return isfinite(a.x)&&isfinite(a.y)&&isfinite(a.z)&&p==player()&&c==camera();
+}
+bool snapshotOK(P p,P c,P u){
+ return accessible(p,0x140)&&accessible(c,0x1b0)&&accessible(u,0x1f8)&&snapshotFieldsOK(p,c);
 }
 void restore(const char* why){
  pending={};noticeQueued=false;
@@ -198,7 +206,7 @@ void restore(const char* why){
  traceCalls=cfg.Diagnostics;
  transition(Phase::Returning,why);
  if(audit.live&&ready)audit.log("TACTICAL_VIEW_EXIT");
- draft={};radar.reset();view.active=view.returning=false;freeUpdate::end();keys.end();own.restore();traceCalls=false;
+ rocket.stop();airTarget.reset();director.stop();draft={};radar.reset();view.active=view.returning=false;freeUpdate::end();keys.end();own.restore();traceCalls=false;
  transition(Phase::Cleanup,why);
  valid=arrived=fixedMarker=acquired=false;hud.hide();audit.exit();
  if(own.timeFault&&!trigger.blocked)trigger.fault(now(),"timer fault at cleanup",true);
@@ -206,11 +214,11 @@ void restore(const char* why){
  record("14 restore %s timerPending=%d inputPending=%d cameraPending=%d",why,own.slow,own.locked,own.cam!=0);
 }
 void abortMission(const char* why,bool announce=false){
- restore(why);
- if(strike.active&&charged&&!strike.hits){
+ aircraft.stop(why);devTest=0;stopSounds();restore(why);
+ if(strike.active&&charged&&!strike.hits&&!gunAudit.placed){
   progress.charges=min(cfg.MaxCharges,progress.charges+1);progress.until=priorCooldown;record("refunded");
  }
- pausedAt=0;strike.active=charged=false;releaseSessionData();radio.clear();hud.until=0;hud.hide();
+ gunAudit.finish(why);pausedAt=0;strike.active=charged=false;releaseSessionData();radio.clear();hud.until=0;hud.hide();
  if(announce){radio.add(Cancel);radio.add(RadioEnd);hud.say(L"지원 요청 취소");}
 }
 struct Save{int charges;float cooldown;};
@@ -224,25 +232,16 @@ struct Lifecycle{
 } lifecycle;
 void publishSave(){
  Save data{progress.charges,float(max(0.,progress.until-now()))};
- if(strike.active&&charged&&!strike.hits){data.charges=min(cfg.MaxCharges,data.charges+1);data.cooldown=0;}
+ if(strike.active&&charged&&!strike.hits&&!gunAudit.placed){data.charges=min(cfg.MaxCharges,data.charges+1);data.cooldown=0;}
  auto previous=saveSnapshot.load();
- if(previous.charges!=data.charges||previous.cooldown!=data.cooldown){
-  lock_guard guard(lifecycle.lock);
-  if(!lifecycle.reset)saveSnapshot.store(data);
- }
+ if(previous.charges!=data.charges||previous.cooldown!=data.cooldown)saveSnapshot.store(data);
 }
 void save(const Serial* s){
  auto data=saveSnapshot.load();
  if(!s->write(uid,1,&data,sizeof data))record("save write rejected uid=%08X bytes=%zu",uid,sizeof data);
 }
 void clearSession(Save incoming={}){
- if(!isfinite(incoming.cooldown))incoming.cooldown=0;
- incoming.cooldown=clamp(incoming.cooldown,0.f,3600.f);
- incoming.charges=clamp(incoming.charges,0,99);
- lock_guard guard(lifecycle.lock);
- // A save may arrive before the game thread has consumed the new session.
- saveSnapshot.store(incoming);
- ready=false;lifecycle.reset=true;lifecycle.resume=false;lifecycle.incoming=incoming;lifecycle.dirty=true;
+ lock_guard guard(lifecycle.lock);ready=false;lifecycle.reset=true;lifecycle.resume=false;lifecycle.incoming=incoming;lifecycle.dirty=true;
 }
 void applyLifecycle(){
  if(!lifecycle.dirty.load())return;
@@ -253,24 +252,24 @@ void applyLifecycle(){
   lifecycle.reset=lifecycle.resume=lifecycle.cancel=false;lifecycle.dirty=false;
  }
  if(reset){
+  bus::channel.first=0;
+  Radio::resetCatalog();
   trigger.armed=false;trigger.releaseSince=now();pausedAt=0;battery.clear();audit.before.reset();audit.after=0;abortMission("session");keys.monitorUntil=0;radar.reset();radar.readyAt=0;own.verifyUntil=0;progress={};dead=false;excludedUntil=0;announced=false;statusAt=0;
   progress.charges=clamp(data.charges,0,cfg.MaxCharges);
   if(isfinite(data.cooldown))progress.until=now()+clamp(data.cooldown,0.f,3600.f);
   lock_guard g(eventLock);deaths.clear();killsPending=false;
  }
- if(cancel){battery.clear();if(own.active||pending.p)abortMission("save transition");}
+ if(cancel){battery.clear();if(aircraft.active||own.active||pending.p||strike.active)abortMission("save transition");}
  if(resume){
   lock_guard guard(lifecycle.lock);
-  if(!lifecycle.reset){ready=true;registered=false;subscribeAt=0;announced=false;}
+  if(!lifecycle.reset){if(bus::channel.bindForms())bus::channel.clear();ready=true;registered=false;subscribeAt=0;announced=false;}
  }
 }
 void revert(const Serial*){clearSession();}
 void load(const Serial* s){
  ready=false;U id,v,n;Save data{};
  while(s->next(&id,&v,&n)){
-  if(id==uid&&v==1&&n==sizeof data){
-   Save candidate{};
-   if(s->read(&candidate,n)==n)data=candidate;
+  if(id==uid&&v==1&&n==sizeof data&&s->read(&data,n)==n){
    break;
   }
  }
@@ -279,9 +278,9 @@ void load(const Serial* s){
 }
 void message(Message* m){
  if(!m)return;
- if((m->type==3&&!m->data)||m->type==2||m->type==8||(m->type==10&&!m->data))clearSession();
+ if(m->type==2||m->type==8||(m->type==10&&!m->data))clearSession();
  lock_guard guard(lifecycle.lock);
- if((m->type==3&&m->data)||m->type==8||(m->type==10&&m->data)){
+ if(m->type==3||m->type==8||(m->type==10&&m->data)){
   lifecycle.resume=true;record("02 resume queued message=%u",m->type);
  }
  if(m->type==4)lifecycle.cancel=true;
@@ -302,8 +301,10 @@ void beginObservation(P p,P c,Mode requested,double t){
  step("BEFORE request eligibility");
  if(!preview&&!progress.available(t)){restore("eligibility changed");step("AFTER eligibility: no charge or cooldown, HUD only");noticeQueued=cfg.HUD&&cfg.Overlay;return;}
  notify(preview?"Test mode available":"Support available");
- if(!testMode&&cfg.damage!=200&&!explosion()){supportMessage("WFS · 피해량 설정에 필요한 WFS_Support.esp가 없습니다.");restore("missing effect");return;}
- if(!testMode&&!explosion())record("05 EXPL 000AE812 unavailable; allow observation, check again at confirmation");
+ if(!testMode&&!explosion()){
+  if(cfg.damage!=200){supportMessage("WFS · 피해량 설정에 필요한 WFS_Support.esp가 없습니다.");restore("missing effect");return;}
+  record("05 EXPL 000AE812 unavailable; allow observation, check again at confirmation");
+ }
  step("AFTER request eligibility / BEFORE take");traceCalls=cfg.Diagnostics;
  transition(Phase::Ascending,"validated request");
  audit.begin();
@@ -321,7 +322,17 @@ void beginObservation(P p,P c,Mode requested,double t){
  if(own.cam){step("BEFORE pose calibration");own.calibrate();freeUpdate::begin();step("AFTER pose calibration");}
  audit.log("CAMERA_ASCENT_START");
  notify(own.cam?"Tactical mode activated - camera initialized":"Isolation test: no camera");
- radio.clear();if(mode==Mode::full){radio.add(RadioStart);radio.add(Request);}
+ sortie.reset();
+ radio.clear();if(mode==Mode::full){
+  radio.add(RadioStart);
+  sortie.menu=cfg.Overlay&&cfg.HUD;
+  if(devTest>=4){sortie.choice=1;sortie.menu=false;}
+  if(sortie.menu){
+   sortie.choice=cfg.Remember&&sortie.last>=0?sortie.last:cfg.DefaultSupport;
+   if(!cfg.Air)sortie.choice=0;
+   transition(Phase::Selecting);
+  }else radio.add(sortie.air()?Vertibird_Request:Request);
+ }
  record("enter preview=%d xyz=%.2f %.2f %.2f",testMode,obs.anchor.x,obs.anchor.y,obs.anchor.z);
 }
 void targetFailure(const char* reason,int shell=0){
@@ -335,17 +346,31 @@ void observe(P p,P c,double t){
  bool scanTap=cfg.scan&&keys.press(cfg.scanKey);
  bool click=keys.press(1),commit=keys.press(cfg.confirmKey)&&mode==Mode::full;
  bool cancel=keys.press(2),esc=keys.press(cfg.exitKey);
+ if(click||commit||cancel||scanTap||esc)hud.next=0;
  if(view.active){
+  if(esc){abortMission("cancel strike",true);return;}
   if(((cancel||esc)&&cfg.AllowEarlyExit)||t-view.start>=cfg.MaximumSpectatorTime){
    restore("spectator early exit or maximum");return;
   }
+  if(view.returnAt&&cfg.AutoReturn&&t>=view.returnAt&&!view.returning&&radio.busyVoice()){
+   if(!view.voiceHoldLimit)view.voiceHoldLimit=view.returnAt+9;
+   view.returnAt=min(t+.05,view.voiceHoldLimit);
+  }
   if(view.returnAt&&cfg.AutoReturn&&t>=view.returnAt){
-   if(!view.returning){transition(Phase::Returning,"impact delay");view.returning=true;view.returnFrom=obs.eye;}
+   if(!view.returning){transition(Phase::Returning,"impact delay");view.returning=true;view.returnFrom=obs.eye;
+    if(sortie.locked){
+     sortie.returnPitch=own.pitch;sortie.returnYaw=remainderf(director.yaw,360*rad);
+     sortie.returnZoom=director.written-director.baseline;
+    }}
    if(t-view.returnAt>=.4){restore("last impact delay elapsed");releaseSessionData();return;}
   }
  }else if((cancel&&mode!=Mode::full)||esc||t-obs.begin>=cfg.Timeout){
   record("14 cancel right=%d exitKey=%d elapsed=%.2f timeout=%.2f",cancel,esc,t-obs.begin,cfg.Timeout);
   abortMission("cancel/timeout",mode==Mode::full);notify("Observation ended");return;
+ }
+ if(cancel&&!view.active&&mode==Mode::full&&sortie.menu){abortMission("close menu",true);return;}
+ if(cancel&&!view.active&&sortie.air()){
+  airTarget.reset();sortie.pin=false;sortie.menu=true;arrived=false;valid=false;transition(Phase::Selecting);cancel=false;
  }
  if(cancel&&!view.active&&mode==Mode::full){
   draft.undo();click=commit=scanTap=false;
@@ -371,25 +396,82 @@ void observe(P p,P c,double t){
  auto m=keys.poll();
  if(firstUpdate)step("AFTER first mouse poll");
  if(!own.cam){if(click)targetFailure("A07 camera disabled");firstUpdate=false;return;}
- bool move=!view.active||cfg.AllowCameraMovement,zoom=!view.active||cfg.AllowCameraZoom;
- bool up=obs.move(t,move*(held('D')-held('A')),move*(held('W')-held('S')),held(VK_SHIFT),move*float(m.lX),move*float(m.lY),
+ if(sortie.menu){
+  auto& s=sortie;
+  int delta=int(keys.press(VK_DOWN))-int(keys.press(VK_UP))+(m.lZ<0)-(m.lZ>0);
+  if(delta)hud.next=0;
+  s.choice=(s.choice+delta+int(registry().size()))%int(registry().size());
+
+  if(click||commit){
+   if(s.air()&&(!cfg.Air||!prisma.showing)){hud.say(L"편대는 Prisma UI 및 항공 지원 활성화 필요");radio.add(Support_Denied);}
+   else{
+    s.last=s.choice;s.menu=false;transition(Phase::Ascending);
+    if(!s.air()&&(sessionId.load()%3==0))radio.add(Support_Request);else radio.add(s.air()?Vertibird_Request:Request);
+   }
+  }
+  click=scanTap=commit=false;m={};obs.good=t;
+ }
+ bool useAir=sortie.air()&&!sortie.menu&&devTest!=6&&cfg.Improved;
+ bool middle=keys.press(VK_MBUTTON)||keys.middleEdge;keys.middleEdge=false;
+ if(sortie.air()&&!sortie.menu){
+  bool pathEdit=!view.active&&(held(VK_SHIFT)||held(VK_CONTROL));
+  if(!view.active&&valid&&(middle||(m.lZ&&!pathEdit))&&!sortie.pin){
+   sortie.pin=true;sortie.pinned=sortie.route.center;
+  }
+  if(useAir||director.live||pathEdit){
+   sortie.scroll(m.lZ/120.f,held(VK_SHIFT),held(VK_CONTROL),view.active,middle);
+   if(m.lZ||middle)nextPick=0;
+   m.lZ=0;
+  }
+ }
+ bool move=!sortie.menu&&(!view.active||cfg.AllowCameraMovement),zoom=(!view.active&&!sortie.air())||(view.active&&cfg.AllowCameraZoom);
+ bool up;
+ if(useAir&&(arrived||view.active)&&!view.returning&&(!view.active||!director.live))
+  up=airTarget.move(t,m,move,!view.active||cfg.AllowCameraZoom);
+ else if(sortie.locked&&director.live){
+  if(useAir&&airTarget.active&&t<sortie.launch&&!view.returning&&!sortie.lastCam&&
+     (sortie.manual!=sortie.ratio||m.lZ)){
+   DIMOUSESTATE2 still{};
+   airTarget.move(t,still,false,false);director.start=director.lastEye=obs.eye;
+  }
+  obs.last=t;up=true;
+ }
+ else up=obs.move(t,move*(held('D')-held('A')),move*(held('W')-held('S')),held(VK_SHIFT),move*float(m.lX),move*float(m.lY),
     zoom*(m.lZ/120.f+float(held(VK_NEXT)-held(VK_PRIOR))*.05f));
  if(view.active&&view.returning){
   float f=clamp(float((t-view.returnAt)/.4),0.f,1.f);f=f*f*(3-2*f);
   V a=view.returnFrom,b=obs.start;
-  obs.eye={lerp(a.x,b.x,f),lerp(a.y,b.y,f),lerp(a.z,b.z,f)};
+  obs.eye=mixV(a,b,f);
+  if(director.live&&sortie.locked){
+   director.zoom(sortie.returnZoom*(1-f));director.yaw=sortie.returnYaw*(1-f);
+   own.pitch=lerp(sortie.returnPitch,director.basePitch,f);
+  }else if(director.live){
+   director.zoom((director.written-director.baseline)*(1-f));
+   director.yaw*=1-f;own.pitch=lerp(own.pitch,director.basePitch,f);
+  }
+ }
+ if(view.active&&!view.returning){
+  if(sortie.locked){
+   if(strike.active&&!sortie.pendingSpawn&&!aircraft.active&&!sortie.failedView&&director.live){
+    sortie.failedView=true;record("AIR model unavailable, tactical camera; mission continues");
+    obs.eye=director.start;director.stop();director.yaw=airTarget.yaw;
+   }
+   if(strike.active&&!view.returning&&!sortie.group.wings.empty()){sortie.move(t);sortie.cameraStep(t,m.lZ/120.f);}
+   else if(director.live)obs.eye=director.lastEye;
+  }else director.update(t);
  }
  own.guardFreeInput();
  if(!finiteVec(obs.eye)||!isfinite(own.pitch)){abortMission("nonfinite camera command");return;}
  P root=mem<P>(c,0x20);
  Lens lens(root);
  // Do not infer the sign from a quaternion converted using a different matrix convention.
- if(lens.ok&&!own.flipped&&t-obs.begin>.12&&lens.forward.z>.8f*sinf(cfg.angle*rad)){
+ if(!view.active&&lens.ok&&!own.flipped&&t-obs.begin>.12&&lens.forward.z>.8f*sinf(cfg.angle*rad)){
   if(++audit.wrongSign>=3){
    own.pitch=-own.pitch;own.flipped=true;
    record("pitch correction measuredZ=%.4f corrected=%.5f child=%p",lens.forward.z,own.pitch,(void*)lens.child);
   }
  }else audit.wrongSign=0;
+ if(sortie.locked)sortie.checkView(lens,t);
  if(firstUpdate)step("BEFORE first pose");
  freeUpdate::publish();
  if(firstUpdate)record("10 ascent %.2fs startZ=%.2f desiredZ=%.2f",cfg.Ascent,obs.start.z,obs.anchor.z+obs.height*cfg.UnitsPerMeter);
@@ -410,8 +492,9 @@ void observe(P p,P c,double t){
   }
   return;
  }
+ if(sortie.menu)return;
  if(!up){if(click)targetFailure("A01 ascending");obs.good=t;return;}
- if(!arrived){transition(Phase::Targeting,"ascent complete");if(mode==Mode::full)radio.add(CoordinateRequest);arrived=true;obs.good=t;if(!click&&!commit)return;}
+ if(!arrived){transition(Phase::Targeting,"ascent complete");if(mode==Mode::full&&!sortie.air())radio.add(CoordinateRequest);arrived=true;obs.good=t;hud.next=0;}
  V origin=lens.origin,direction=lens.forward;
  bool aligned=lens.ok&&finiteVec(origin)&&unit(direction)&&direction.z<-.04f;
  // Reuse only stationary results briefly. Confirmation always checks live collision.
@@ -429,6 +512,7 @@ void observe(P p,P c,double t){
  if(traceCalls)step("AFTER first raycast");
  if(aligned)firstRay=false;
  traceCalls=false;
+ if(wasValid!=valid)hud.next=0;
  if(valid&&!acquired){acquired=true;notify("Target acquired");}
  if((cfg.VerboseLogging&&t-lastLog>.5)||click||(!draft.count&&!valid&&t-obs.good>cfg.NoHitTimeout)){
   record("10/11 updates=%u changed=%u updateTid=%u reason=%s initialLayer=%d layer=%d fraction=%.4f range=%.1f xyz=%.1f %.1f %.1f",
@@ -437,6 +521,25 @@ void observe(P p,P c,double t){
    hypot(mark.x-obs.anchor.x,mark.y-obs.anchor.y)/cfg.UnitsPerMeter,origin.x,origin.y,origin.z);
   lastLog=t;record("dirZ=%.4f cameraError=%.2f layer=%d valid=%d mark=%.1f %.1f %.1f",direction.z,
     dist(origin,obs.eye),lastLayer,valid,mark.x,mark.y,mark.z);
+ }
+ if(sortie.air()){
+  if(!prisma.showing&&devTest<4){abortMission("air HUD lost",true);return;}
+  if(sortie.pin&&useAir&&aligned){
+   mark=sortie.pinned;valid=true;
+   if(click||commit){
+    V check{};
+    valid=trace(mark+V{0,0,3*cfg.UnitsPerMeter},own.world,check)&&dist(check,mark)<cfg.UnitsPerMeter;
+   }
+  }
+  if(valid&&(click||commit||t>=sortie.checkAt||dist(sortie.route.center,mark)>.1f*cfg.UnitsPerMeter)){
+   sortie.route.center=mark;sortie.checkAt=t+.1;
+   sortie.routeOK=sortie.route.survey(click||commit);
+  }
+  valid=valid&&sortie.routeOK;
+  if(click||commit){
+   if(!valid){hud.say(L"경로가 유효하지 않습니다");radio.add(Support_Denied);return;}
+   draft={};draft.add(mark,obs.eye.z);commit=true;
+  }
  }
  if(valid)obs.good=t;
  if(scanTap&&mode==Mode::full&&!click&&!commit){
@@ -459,8 +562,9 @@ void observe(P p,P c,double t){
  }
  if(!draft.count){targetFailure("P02 select a point first");return;}
  const FirePlan approved=draft;
- P form=testMode?0:explosion();
+ P form=testMode?0:explosion(sortie.air());
  if(!testMode){
+  if(!form){hud.say(L"WFS_Support.esp 버전과 활성화 상태를 확인하세요");radio.add(Support_Denied);return;}
   if(!progress.available(t)){
    targetFailure(!progress.charges&&!(cfg.Enabled&&cfg.BypassKillRequirement)?"A05 no charge":"A06 cooldown");return;
   }
@@ -495,15 +599,37 @@ void observe(P p,P c,double t){
   if(cfg.linked||(cfg.Enabled&&cfg.BypassCooldown))progress.until=t+cfg.supportDelay;
   else progress.until=t+cfg.Cooldown;
  }
- strike.arm(approved.slots[0].pos,t,testMode);strike.plan=approved;draft={};
+ strike.arm(approved.slots[0].pos,t,testMode);strike.incomingQueued=false;strike.plan=approved;draft={};
+ if(devTest!=6&&devTest!=4)director.begin(approved,sortie.air());
+ if(director.live&&cfg.Follow&&!sortie.air())rocket.begin(approved.point(0).pos);
+ if(director.live&&cfg.Follow)strike.next=max(strike.next,t+cfg.FallSeconds);
+ if(sortie.air()){
+  sortie.start(t);gunAudit.begin(sortie.route);
+  if(devTest!=4){
+   if(radio.has(Vertibird_Firing)){
+    sortie.pendingSpawn=true;sortie.spawnLimit=t+17;sortie.launch=t+21.1;
+   }else if(aircraft.spawn(sortie.route,cfg.Ships,-sortie.ingress,sortie.route.length+cfg.Egress,float(cfg.Velocity),false,t))
+    sortie.launch=t+4.1;
+  }
+  strike.next=sortie.launch+sortie.ingress/cfg.Velocity;
+ }
  if(!testMode&&nearbyFriendly&&cfg.WarnFriendlyNearby){
   notify("Friendly nearby - mission approved");hud.say(L"아군 근접 · 포격 승인");
  }
- if(cfg.Voice&&cfg.fx)radio.add(ConfirmTone);
- radio.confirm(t);radio.add(RadioEnd);
+ if(cfg.Voice&&cfg.fx&&!radio.has(Artillery_Fire))radio.add(ConfirmTone);
+ if(sortie.air()&&devTest!=4){
+  radio.queue.clear();
+  auto ack=sessionId.load()%2?Vertibird_Approaching:Vertibird_Confirmed;
+  auto entry=sessionId.load()%3?Vertibird_Entering:Vertibird_GunsReady;
+  if(radio.has(ack))radio.add(ack);
+  if(radio.has(entry))radio.add(entry);
+ }
+ else if(!sortie.air())radio.confirm(t);
+ if(!sortie.air()&&!radio.has(Artillery_Fire))radio.add(Support_Accepted);
  notify(testMode?"Simulation confirmed":"Fire mission confirmed");
  record("12 confirmed %.2f %.2f %.2f remaining=%d",mark.x,mark.y,mark.z,progress.charges);
 }
+#include "strafe.h"
 void barrage(P p,double t){
  P state=mem<P>(camera(),0x28);
  if(!state||mem<U>(state,0x20)==2||mem<P>(p,0xb8)!=own.cell||mem<P>(own.cell,0xc8)!=own.world){
@@ -512,13 +638,50 @@ void barrage(P p,double t){
    mem<P>(p,0xb8)!=own.cell?"F05 player cell changed":"F06 world changed";
   abortMission(failure);targetFailure(failure);return;
  }
- if(!strike.index&&radio.waitApproval(t)){
-  strike.next=max(strike.next,t+cfg.voiceGap);return;
+ if(sortie.locked){
+  if(!sortie.entered&&devTest!=4){
+   double ingress=sortie.ingress/cfg.Velocity;
+   double order=radio.lead(Vertibird_Firing);
+   if(sortie.pendingSpawn){
+    // Finish the briefing during ingress. For short runs begin the order before launch.
+    if(t<sortie.spawnLimit){
+     if(!radio.queue.empty())return;
+     if(!sortie.orderSent&&order+.12>ingress){
+      radio.add(Vertibird_Firing);sortie.orderSent=true;return;
+     }
+     double tail=radio.remaining(t)+(sortie.orderSent?0.:order+max(0.,radio.end-t)+(radio.wave?cfg.voiceGap:0.));
+     if(tail+.12>ingress&&radio.busyVoice())return;
+    }
+    sortie.pendingSpawn=false;
+    sortie.launch=aircraft.spawn(sortie.route,cfg.Ships,-sortie.ingress,sortie.route.length+cfg.Egress,float(cfg.Velocity),false,t)?t+4.1:t;
+    cue(engineSound,Motor,.3f);sortie.motor=t+engineSound.duration;
+   }
+   if(aircraft.active&&aircraft.started)sortie.launch=aircraft.goTime;
+   strike.next=sortie.launch+ingress;
+  }
+  if(devTest!=4&&!sortie.orderSent&&t>=sortie.launch+sortie.ingress/cfg.Velocity-radio.lead(Vertibird_Firing)-.12){
+   sortie.orderSent=true;radio.add(Vertibird_Firing);
+  }
+  fly(p,t);return;
  }
- if(t<strike.next){
-  if(t>=strike.next-.32&&!strike.warned){strike.warned=true;radio.add(Incoming);}
-  return;
+ rocket.step(t);
+ if(!strike.index){
+  const double lead=radio.lead(Incoming)+cfg.voiceGap+.20;
+  const double flight=max(double(cfg.FallSeconds),lead);
+  if(radio.waitApproval(t)){
+   strike.next=max(strike.next,t+flight);return;
+  }
+  if(!strike.warned&&strike.next-t<=flight+.05){
+   strike.warned=true;
+   cue(effects,Report);
+   if(director.live&&cfg.Follow){cue(engineSound,Wind);cue(gunSound,Thrust,.65f);}
+  }
+  if(strike.warned&&!strike.incomingQueued&&t>=strike.next-lead){
+   strike.incomingQueued=true;radio.schedule(Incoming,strike.next);
+  }
  }
+ if(t<strike.next)return;
+ if(!strike.index)rocket.stop(true);
  V v=strike.target(),ground{};v.z=strike.plan.point(strike.index).altitude;
  bool hit=trace(v,own.world,ground);
  if(strike.firstAtPoint()&&(!hit||dist(ground,strike.center)>40)){
@@ -538,20 +701,24 @@ void barrage(P p,double t){
  if(!hit)targetFailure(*rejection?rejection:rayReason,strike.index+1);
  if(!hit)record("13 rejected layer=%d ray=%s fraction=%.3f requested=%.1f,%.1f,%.1f",lastLayer,rayReason,lastFraction,v.x,v.y,v.z);
  record("13 shell %d test=%d accepted=%d xyz=%.2f %.2f %.2f",strike.index+1,strike.preview,hit,ground.x,ground.y,ground.z);
- if(hit)view.lastImpact=now();
- strike.advance(t,hit);markerPos=strike.center;
+ if(hit){view.lastImpact=now();cue(effects,Blast);}
+ if(!strike.index){engineSound.clear();if(hit)radio.add(Artillery_Impact);}
+ if(director.live)director.impact(t,ground,hit);
+ strike.advance(t,hit);
+ if(strike.index==1&&director.live&&cfg.Overview)strike.next=max(strike.next,t+max(cfg.Pullback+.1,cfg.GapMs*.001));
+ markerPos=strike.center;
  if(!strike.active){
   if(!strike.hits){strike.active=true;abortMission("all blocked",true);notify("F07 no shells accepted");return;}
   view.returnAt=view.lastImpact+cfg.ReturnDelayAfterLastImpact;
   record("13 end accepted=%d lastPlacement=%.3f returnAt=%.3f watching=%d",strike.hits,view.lastImpact,view.returnAt,view.active);
-  notify(testMode?"Simulation completed":"Support completed");charged=false;radio.add(MissionComplete);radio.add(RadioEnd);hud.say(L"임무 종료");
+  notify(testMode?"Simulation completed":"Support completed");charged=false;if(cfg.Ring)cue(gunSound,Ringing);radio.add(sessionId.load()%3?MissionComplete:Support_Completed);if(sessionId.load()%4==0)radio.add(RadioEnd);hud.say(L"임무 종료");
  }
 }
 const char* contextError(P p,P c,P u){
  if(!accessible(p,0x140))return "Player unavailable";
  if(!accessible(c,0x1b0))return "Camera unavailable";
  if(!accessible(u,0x1f8))return "UI unavailable";
- if(!snapshotOK(p,c,u)){
+ if(!snapshotFieldsOK(p,c)){
   P state=mem<P>(c,0x28);
   record("05 id=%08X type=%02X loaded=%p cell=%p root=%p state=%p id=%u parent=%p free=%p",
    mem<U>(p,0x14),mem<BYTE>(p,0x1a),(void*)mem<P>(p,0xf0),(void*)mem<P>(p,0xb8),
@@ -572,19 +739,38 @@ const char* contextError(P p,P c,P u){
 }
 void tick(){
  double t=now();own.verifyReturn();audit.check(t);
+ if(ready)releaseAudit.poll(t);
+ int test=cfg.DevTests&&ready&&foreground()?testEdge():0;
+ if(test==7){battery.clear();record("TEST 07 emergency");abortMission("test 07");bus::channel.clear();trigger.blocked=false;return;}
+ if(aircraft.active){
+  if(aircraft.test&&(!ready||dead||!foreground()||held(cfg.exitKey)||held(cfg.RecoveryKey)||
+     contextError(player(),camera(),ptr(0x30e8930))||mem<P>(player(),0xb8)!=aircraft.cell)){
+    aircraft.stop("test interrupted");return;
+  }
+  aircraft.update(t);if(aircraft.active&&aircraft.started)rotors::monitor.update(t);if(aircraft.test)return;
+ }
  bool idle=phase==Phase::Idle&&!own.active&&!strike.active&&!pending.p&&!own.cam&&!own.slow&&!own.locked;
  if(idle&&ready&&!battery.running()){
   int key=cfg.RequestKey;mcm().refresh(t);
   if(key!=cfg.RequestKey){trigger.armed=false;trigger.releaseSince=t;}
  }
+ if(test&&idle&&!battery.running()&&!trigger.blocked&&cfg.Master){
+  record("TEST %02d requested",test);
+  if(contextError(player(),camera(),ptr(0x30e8930)))return;
+  if(test<=3){standaloneFlight(test,t);return;}
+  devTest=test;
+ }
  bool pressedH=held(cfg.RequestKey);
- bool request=trigger.sample(t,pressedH,idle&&ready&&(!pressedH||foreground()));
+ bool request=trigger.sample(t,pressedH,idle&&ready&&(!pressedH||trigger.down||foreground()));
+ if(request&&!test)devTest=0;
+ if(test>=4&&idle&&devTest==test)request=true;
+ if(!cfg.Master)request=false;
  if(!ready||!idle||!cfg.linked||dead||trigger.blocked){
   if(dead)request=false;
   if(battery.running())battery.clear();
  }
  else if(battery.running()||(request&&progress.available(t)))request=battery.request(t,request);
- bool cameraPhase=phase==Phase::Ascending||phase==Phase::Targeting||phase==Phase::Spectating||phase==Phase::Returning;
+ bool cameraPhase=phase==Phase::Selecting||phase==Phase::Ascending||phase==Phase::Targeting||phase==Phase::Spectating||phase==Phase::Returning;
  if(cameraPhase!=own.active||phase==Phase::TargetConfirmed||
     view.active!=(phase==Phase::Spectating||phase==Phase::Returning)||
     (pending.p&&(phase!=Phase::Requesting||pending.id!=sessionId.load()))||
@@ -614,13 +800,13 @@ void tick(){
   return;
  }
  if(!ready){
-  if(cfg.Enabled&&keys.press(cfg.PingKey)&&foreground())record("04 ping blocked ready=0; waiting for game load");
+  if(cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.PingKey)&&foreground())record("04 ping blocked ready=0; waiting for game load");
   return;
  }
  if(!registered&&t>=subscribeAt){
   registered=subscribe();subscribeAt=t+2;record("03 death sink=%d nextRetry=%.2f",registered,subscribeAt);
  }
- if(dead.exchange(false)){
+ if(dead.load()&&dead.exchange(false)){
   abortMission("death");if(cfg.ResetOnDeath)progress={};
   lock_guard g(eventLock);deaths.clear();killsPending=false;return;
  }
@@ -628,19 +814,21 @@ void tick(){
  if(killsPending.load()){
   lock_guard g(eventLock);
   for(auto id:deaths)if(progress.kill(id,t)){
-   noticeQueued=cfg.HUD&&cfg.Overlay;if(cfg.VerboseLogging)record("kill %08X streak=%d charges=%d",id,progress.count,progress.charges);
+   noticeQueued=cfg.HUD&&cfg.Overlay;record("kill %08X streak=%d charges=%d",id,progress.count,progress.charges);
   }
   deaths.clear();killsPending=false;
  }
 
- bool ping=cfg.Enabled&&keys.press(cfg.PingKey),add=cfg.Enabled&&keys.press(cfg.ChargeKey);
- bool cameraTest=cfg.Enabled&&keys.press(cfg.PreviewKey),targetTest=cfg.Enabled&&keys.press(cfg.TargetKey);
+ bool ping=cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.PingKey)&&!test,add=cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.ChargeKey);
+ bool cameraTest=cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.PreviewKey),targetTest=cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.TargetKey);
  if(!idle||trigger.blocked||battery.running())cameraTest=targetTest=false;
  bool pressed=request||ping||add||cameraTest||targetTest;
  bool busy=own.active||strike.active;
- if(pressed)record("04 detected H=%d ping=%d camera=%d target=%d add=%d busy=%d charges=%d",request,ping,cameraTest,targetTest,add,busy,progress.charges);
+ if(strike.active&&!own.active&&keys.press(cfg.exitKey)&&foreground()){abortMission("cancel after skip",true);return;}
  if(!pressed&&!busy&&!pending.p&&!noticeQueued&&radio.queue.empty()&&!radio.wave&&radio.caption.empty()&&t>hud.until&&
     (announced||t<statusAt)){if(hud.buffer)hud.hide();return;}
+ TickLog batch;
+ if(pressed)record("04 detected H=%d ping=%d camera=%d target=%d add=%d busy=%d charges=%d",request,ping,cameraTest,targetTest,add,busy,progress.charges);
  if(!foreground()){
   if(pressed||busy||pending.p)record("05 focus lost hwnd=%p",(void*)GetForegroundWindow());
   if(busy||pending.p||radio.wave||!radio.queue.empty()||!radio.caption.empty())abortMission("focus lost");
@@ -650,7 +838,7 @@ void tick(){
  if(!announced&&t>=statusAt){
   statusAt=t+1;
   if(accessible(p,0x100)&&mem<P>(p,0xf0)&&accessible(u,0x1f8)&&!mem<U>(u,0x1e0)&&!mem<U>(u,0x1e4)&&!mem<U>(u,0x1f0)){
-   announced=true;notify("Plugin initialized - WFS 0.2.0 Stable");
+   announced=true;notify("Plugin initialized - WFS 3.5.2 Classic");
   }
  }
  if(ping)notify("Hotkey detected");
@@ -667,7 +855,7 @@ void tick(){
  if(const char* reason=contextError(p,c,u)){
   if(strike.active&&snapshotOK(p,c,u)&&mem<P>(p,0xb8)==own.cell&&exterior(own.cell)&&
      !((mem<U>(p,0x130)>>17)&15)&&mem<U>(u,0x1e0)){
-   if(!pausedAt)pausedAt=t;
+   if(!pausedAt){pausedAt=t;stopSounds();radio.clear();}
    if(view.active)restore("menu during spectator");
    return; // Pause delivery while the pause menu is open.
   }
@@ -676,7 +864,7 @@ void tick(){
  }
  if(pausedAt){
   const double elapsed=max(0.,t-pausedAt);pausedAt=0;
-  if(strike.active)strike.next+=elapsed;
+  if(strike.active){strike.next+=elapsed;view.start+=elapsed;sortie.launch+=elapsed;}
   if(radio.approvalPending)radio.deadline+=elapsed;
  }
  if(starting){
@@ -688,11 +876,12 @@ void tick(){
    view={};obs={};mark=markerPos={};lastLog=nextPick=0;
    valid=arrived=acquired=fixedMarker=charged=false;
    draft={};strike.plan={};strike.center={};strike.index=strike.hits=0;strike.warned=strike.preview=false;strike.next=0;
-   radio.clear();hud.until=0;
+   radio.clear();hud.until=hud.next=0;
    pending={p,c,mem<P>(c,0x28),mem<P>(p,0xb8),cameraTest?Mode::cameraOnly:targetTest?Mode::targetOnly:Mode::full,sessionId.load()};
    trigger.report("queued",t,true);
    record("05 queued mode=%d state=%p cell=%p",int(pending.mode),(void*)pending.state,(void*)pending.cell);return;
   }
+  if(held(cfg.exitKey)){abortMission("cancel before camera");return;}
   auto q=pending;pending={};
   if(q.p!=p||q.c!=c||q.cell!=mem<P>(p,0xb8)||q.state!=mem<P>(c,0x28)){
    record("06 changed p=%p/%p c=%p/%p cell=%p/%p state=%p/%p",(void*)q.p,(void*)p,(void*)q.c,(void*)c,(void*)q.cell,(void*)mem<P>(p,0xb8),(void*)q.state,(void*)mem<P>(c,0x28));
@@ -706,15 +895,21 @@ void tick(){
  }else if(own.active)observe(p,c,t);
  bool hadStrike=strike.active;
  if(own.active&&own.cam)radar.refresh(t,p,own.world);
- if(strike.active)barrage(p,t);
+ if(strike.active){
+  if(t-view.start>max(180.,cfg.Delay+cfg.Shells*double(cfg.IntervalMax)+60.))abortMission("mission watchdog");
+  else barrage(p,t);
+ }
  if(!own.active&&!strike.active&&(hadStrike||view.returnAt))releaseSessionData();
- if(cfg.Voice)radio.tick(t);
+ // Submit the opening menu before the first WAV lookup and device open.
+ const bool opening=firstHud&&own.active&&cfg.HUD&&sortie.menu;
+ if(cfg.Voice&&!opening)radio.tick(t);
  if(cfg.HUD){
   if(firstHud)step("BEFORE HUD");
   hud.paint(t,valid,mark,testMode);
   if(firstHud)step("AFTER HUD");
   firstHud=false;
  }
+ if(cfg.Voice&&opening)radio.tick(t);
 }
 int faultReport(EXCEPTION_POINTERS* ex){
  auto r=ex->ExceptionRecord;
@@ -723,6 +918,7 @@ int faultReport(EXCEPTION_POINTERS* ex){
   VirtualQuery((void*)ip,&m,sizeof m);
   record("FAULT code=%08lX ip=%p moduleBase=%p RVA=%llX badAddress=%p",r->ExceptionCode,r->ExceptionAddress,
     m.AllocationBase,ip-P(m.AllocationBase),r->NumberParameters>1?(void*)r->ExceptionInformation[1]:nullptr);
+  if(auto* batch=TickLog::current;batch&&batch->file)fflush(batch->file);
  }
  return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -737,6 +933,7 @@ struct Frame{
   __try{
    applyLifecycle();
    if(radio.closing)radio.close();
+   for(auto ch:{&effects,&engineSound,&gunSound})if(ch->wave&&(ch->closing||(ch->header.dwFlags&WHDR_DONE)))ch->close();
    if(!ready&&phase==Phase::Idle&&!own.active&&!own.locked&&!own.slow&&!own.cam&&!keys.mouse&&!pending.p&&!strike.active&&!battery.running()){
     running=false;return;
    }
@@ -760,19 +957,22 @@ void CALLBACK fallback(HWND,UINT,UINT_PTR,DWORD){
  if(now()-frame.last>=.012)frame.pump();
 }
 extern "C" {
-__declspec(dllexport) constinit Metadata F4SEPlugin_Version{1,0x200,"WastelandFireSupport","WFS"};
+__declspec(dllexport) constinit Metadata F4SEPlugin_Version{1,0x30502,"WastelandFireSupport","WFS"};
 __declspec(dllexport) bool F4SEPlugin_Load(const API* a){
  if(!a)return false;
  wchar_t docs[MAX_PATH]{};
  if(FAILED(SHGetFolderPathW(nullptr,CSIDL_PERSONAL,nullptr,0,docs))||wcslen(docs)>MAX_PATH-64)return false;
  swprintf_s(logPath,L"%ls\\My Games\\Fallout4\\F4SE\\WastelandFireSupport.log",docs);
- record("01 WFS 0.2.0 Stable runtime=%08X expected=%08X editor=%u f4se=%08X",a->runtime,runtime,a->editor,a->se);
+ record("01 WFS 3.5.2 Classic runtime=%08X expected=%08X editor=%u f4se=%08X",a->runtime,runtime,a->editor,a->se);
  if(a->editor||a->runtime!=runtime||!a->query||!a->handle){record("01 unsupported runtime or incomplete F4SE interface");return false;}
  static Config conf;settings=&conf;
  if(!bind("Data/F4SE/Plugins/version-1-11-240-0.bin")){record("database mismatch");return false;}
  static UINT_PTR timer{};if(timer)return true;
+#ifndef WFS_TEST
+ rotors::prepare();
+#endif
  auto msg=(Messages*)a->query(1);auto s=(Serial*)a->query(4);
- if(!msg||!msg->listen||!s||!s->version||!s->id||!s->revert||!s->save||!s->load||!s->next||!s->read||!s->write){
+ if(!msg||!msg->listen||!s||!s->version){
   record("02 invalid interfaces msg=%p serial=%p",(void*)msg,(void*)s);return false;
  }
  timer=SetTimer(nullptr,0,16,fallback);
@@ -780,7 +980,7 @@ __declspec(dllexport) bool F4SEPlugin_Load(const API* a){
  U h=a->handle();if(!msg->listen(h,"F4SE",message)){KillTimer(nullptr,timer);timer=0;record("02 listener rejected handle=%u",h);return false;}
  s->id(h,uid);s->revert(h,revert);s->save(h,save);s->load(h,load);
  gameThread=GetCurrentThreadId();
- record("02 WFS 0.2.0 Stable runtime=%08X f4se=%08X base=%p diag=%d camera=%d time=%d input=%d voice=%d hud=%d mouse=%d ray=%d",a->runtime,a->se,(void*)base,cfg.Diagnostics,cfg.Camera,cfg.TimeScale,cfg.InputBlock,cfg.Voice,cfg.HUD,cfg.Mouse,cfg.Raycast);
+ record("02 WFS 3.5.2 Classic runtime=%08X f4se=%08X base=%p diag=%d camera=%d time=%d input=%d voice=%d hud=%d mouse=%d ray=%d",a->runtime,a->se,(void*)base,cfg.Diagnostics,cfg.Camera,cfg.TimeScale,cfg.InputBlock,cfg.Voice,cfg.HUD,cfg.Mouse,cfg.Raycast);
 
  record("03 input polling registered permanent=0 timer=%llu error=%lu H=%d ping=%d camera=%d target=%d add=%d recovery=%d debug=%d dry=%d",timer,timer?0:GetLastError(),cfg.RequestKey,cfg.PingKey,cfg.PreviewKey,cfg.TargetKey,cfg.ChargeKey,cfg.RecoveryKey,cfg.Enabled,cfg.DryRun);
  return true;

@@ -17,7 +17,7 @@ props=[('ParentQuest','WorkshopParentScript',0x2058e),('Piece','Form',0x18863a),
        ('Gate','GlobalVariable',0x01000800),('Resource','ActorValue',0x129a8c)]
 vm=pack('HHH',6,2,1)+s(script)+bytes([0])+h(len(props))
 for name,_,form in props:vm+=s(name)+pack('BBHHI',1,1,0,65535,form)
-header=sub('HEDR',pack('fII',1.,6,0x803))+sub('CNAM',b'WFS\0')+sub('MAST',b'Fallout4.esm\0')+sub('DATA',bytes(8))
+header=sub('HEDR',pack('fII',1.,7,0x804))+sub('CNAM',b'WFS\0')+sub('MAST',b'Fallout4.esm\0')+sub('DATA',bytes(8))
 # Light-flagged ESP. All new records. Only references to Fallout4.esm.
 esp=rec('TES4',0,header,0x200)
 esp+=group('GLOB',0x01000800,ed('WFS030_BatterySignal')+sub('FLTV',pack('f',0.)))
@@ -25,7 +25,10 @@ esp+=group('GLOB',0x01000800,ed('WFS030_BatterySignal')+sub('FLTV',pack('f',0.))
 effect=ed('WFS030_Impact')+sub('OBND',bytes(12))+sub('MODL',b'ammo\\largemortar\\ArtilleryStrikeExplosion.nif\0')
 effect+=sub('MNAM',u(0x85942))
 effect+=sub('DATA',pack('6I6fII',0x23d3a,0x628f6,0,0x1f5b0,0x2498f1,0,2000.,200.,0.,1000.,10000.,.3,121,3)+bytes(28))
-esp+=group('EXPL',0x01000802,effect)
+gun=ed('WFS300_Strafe')+sub('OBND',bytes(12))+sub('MODL',b'effects\\fxemptyexplosion01.nif\0')
+gun+=sub('DATA',pack('6I6fII',0,0,0,0,0,0,30.,240.,0.,165.,0.,.3,121,3)+bytes(28))
+effects=rec('EXPL',0x01000802,effect)+rec('EXPL',0x01000803,gun)
+esp+=b'GRUP'+u(24+len(effects))+b'EXPL'+u(0)*3+effects
 quest=ed('WFS030_WorkshopMonitor')+sub('VMAD',vm)+sub('DNAM',pack('HBBII',0x11,25,0,0,0))+sub('NEXT',b'')+sub('ANAM',u(0))
 esp+=group('QUST',0x01000801,quest)
 Path('WFS_Support.esp').write_bytes(esp)
@@ -38,6 +41,7 @@ def idx(v):
  return h(pool.index(v))
 def value(v):
  if v is None:return bytes(1)
+ if isinstance(v,bool):return bytes([5,int(v)])
  if isinstance(v,str):return b'\1'+idx(v)
  if isinstance(v,float):return b'\4'+pack('f',v)
  return b'\3'+pack('i',v)
@@ -87,4 +91,4 @@ objects=h(1)+idx(script)+u(len(obj)+4)+obj
 pex=pack('IBBHQ',0xFA57C0DE,3,9,2,0)+s(script+'.psc')+s('WFS')+s('build')
 pex+=h(len(pool))+b''.join(map(s,pool))+bytes(1)+h(0)+objects
 Path(script+'.pex').write_bytes(pex)
-print('WFS bridge',len(esp),len(pex))
+exec(Path('world_quest.py').read_text('utf-8-sig'))

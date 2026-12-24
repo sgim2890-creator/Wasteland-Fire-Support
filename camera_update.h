@@ -24,8 +24,8 @@ namespace freeUpdate {
  }
  void publish(){
   lock_guard lock(guard);
-  desired.eye=obs.eye;desired.rotation[0]=own.pitch+view.shake(now());desired.rotation[1]=0;
-  if(!state||(!calls.load()&&now()-obs.begin>.25)){own.pose();mem<float>(own.freeState,0x34)=desired.rotation[0];}
+  desired.eye=obs.eye;desired.rotation[0]=own.pitch+(sortie.locked?view.shake(now())*cfg.AirShake/max(.01f,float(cfg.ImpactShakeStrength)):view.shake(now()));desired.rotation[1]=(sortie.locked&&sortie.mirrorYaw&&director.live)?-director.yaw:director.yaw;
+  if(!state||(!calls.load()&&now()-obs.begin>.25)){own.pose();mem<float>(own.freeState,0x34)=desired.rotation[0];mem<float>(own.freeState,0x38)=desired.rotation[1];}
  }
  void begin(){
   calls=0;overwrites=0;threadId=0;

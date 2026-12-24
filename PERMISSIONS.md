@@ -1,8 +1,10 @@
 # Permissions and provenance
 
-Original release and author: [sgim2890-creator, Wasteland Fire Support v0.1.11](https://github.com/sgim2890-creator/Wasteland-Fire-Support/releases/tag/v0.1.11).
+Original policy and author: [sgim2890-creator, Wasteland Fire Support v0.1.11](https://github.com/sgim2890-creator/Wasteland-Fire-Support/releases/tag/v0.1.11).
 
-This snapshot documents the release terms. It does not adopt an open-source license or change the original author's separate permissions.
+Stable source repository https://github.com/sgim2890-creator/Wasteland-Fire-Support
+
+The compatibility port exception at the end applies to these general terms. This snapshot documents the release terms. It does not adopt an open-source license or change the original author's separate permissions.
 
 - Personal use and private modifications are allowed. You can change the INI and replace radio recordings for your own playthrough.
 - Independent add-ons, extensions and separate translation patches may be distributed if they require the original mod, identify the author and link users to the original release for their own download.

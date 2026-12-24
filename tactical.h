@@ -3,6 +3,8 @@
 #include <charconv>
 #include <unordered_map>
 #include "sdk/PrismaUI_F4_API.h"
+#include "flight.h"
+#include "packet.h"
 
 // Retain only form IDs and positions between game-thread samples.
 struct Sweep {
@@ -82,13 +84,23 @@ struct TacticalHUD {
  static void ready(PrismaView v){loaded.store(v);}
  bool showing{};
  double retry{},sentAt{};
- string previous;
+ string previous,frameData;
+ // Retain only numeric inputs and the 48 already serialized screen positions.
+ // Never reuse a raycast, an actor pointer or a camera pointer.
+ struct CircleKey{
+  int width,height;
+  bool matrix;
+  array<float,18> inputs;
+  array<float,16> projection;
+  bool operator==(const CircleKey&)const=default;
+ } circleKey{};
+ string circleData;
  bool changed(double t,const string& data){
   if(!previous.empty()&&previous==data&&t-sentAt<.45)return false;
   previous=data;sentAt=t;return true;
  }
  void hide(){
-  if(!previous.empty())previous.clear();
+  previous.clear();circleData.clear();
   if(showing){showing=false;if(api&&api->IsValid(handle))api->Hide(handle);}
  }
  bool connect(double t){
@@ -109,16 +121,17 @@ struct TacticalHUD {
   return true;
  }
  static string utf8(const wstring& value){
-  char buf[1024]{};
+  if(value.empty())return {};
+  char buf[1024];
   if(!WideCharToMultiByte(CP_UTF8,0,value.c_str(),-1,buf,sizeof buf,nullptr,nullptr))return {};
   string s(buf);replace(s.begin(),s.end(),'|',' ');return s;
  }
- string packet(double t,int w,int h,bool valid,V target,bool test,const wstring& notice){
+ const string& packet(double t,int w,int h,bool valid,V target,bool test,const wstring& notice){
   Lens lens(mem<P>(own.cam,0x20));
   float fov=mem<float>(own.cam,0x168);
   if(!isfinite(fov))fov=80;
-  string data;
-  data.reserve(1400);
+  auto& data=frameData;data.clear();
+  if(data.capacity()<2048)data.reserve(2048);
   auto put=[&](int v){
    char buf[16];auto result=to_chars(buf,buf+sizeof buf,v);
    data.append(buf,result.ptr);data+=' ';
@@ -151,22 +164,32 @@ struct TacticalHUD {
   bool locked=view.active&&cfg.ShowTargetMarker;
   V aim=locked?strike.center:target;
   if(locked||(!view.active&&valid)){
-   project(aim);circle(aim,cfg.Radius);
+   project(aim);
+   auto a=lens.origin,b=lens.forward,r=lens.right,u=lens.up;
+   CircleKey key{w,h,lens.child!=0,
+    {aim.x,aim.y,aim.z,float(cfg.Radius*cfg.UnitsPerMeter),fov,lens.nearZ,
+     a.x,a.y,a.z,b.x,b.y,b.z,r.x,r.y,r.z,u.x,u.y,u.z},lens.projection};
+   if(lens.ok&&!circleData.empty()&&key==circleKey)data+=circleData;
+   else{
+    auto start=data.size();circle(aim,cfg.Radius);
+    if(lens.ok){circleKey=key;circleData.assign(data,start,string::npos);}
+   }
   }else {put(-99999);put(-99999);for(int k=0;k<96;k++)put(-99999);}
   bool wave=radar.running&&t>=radar.start&&t<radar.start+cfg.pulse;
   put(wave);
   if(wave)circle(radar.center,cfg.scanRadius*(t-radar.start)/cfg.pulse);
   for(auto& hit:radar.hits)if(hit.visible(t))project(hit.pos);
-  data+="|"+utf8(radio.caption)+"|"+utf8(notice)+"|";
+  data+='|';data+=utf8(radio.caption);data+='|';data+=utf8(notice);data+='|';
   const FirePlan& points=view.active?strike.plan:draft;
   put(points.count);put(points.limit());put(cfg.exitKey);put(cfg.confirmKey);
   if(!view.active||cfg.ShowTargetMarker)
    for(int i=0;i<points.count;i++)project(points.slots[i].pos);
+  if(sortie.menu||sortie.air()||director.live)cinematicPacket(data,t,put,project);
   return data;
  }
  bool paint(double t,int w,int h,bool valid,V target,bool test,const wstring& notice){
   if(!connect(t))return false;
-  auto data=packet(t,w,h,valid,target,test,notice);
+  const auto& data=packet(t,w,h,valid,target,test,notice);
   if(changed(t,data))api->InteropCall(handle,"wfsFrame",data.c_str());
   return true;
  }

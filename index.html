@@ -48,6 +48,98 @@ function frame(input){
   r*=s;const p=[x-r,y,x,y-r,x+r,y,x,y+r,x-r,y];
   path(p,"#190b10",5);path(p,c,2.6);
  }
+ const ext=fields[4]?.trim().split(" ").map(Number);
+ if(ext?.[0]){
+  const [mode,choice,air,ms,len,width,age,firing,tracers,dust,fall,progress,bx,by,hit,hx,hy,flash,blast,debug,ex,ey,ez]=ext;
+  const time=(watch?age:ms)*.001,green="#79ff91",keys=fields[3].trim().split(" ").map(Number);
+  const vk=k=>k===13?"Enter":k>=112?"F"+(k-111):String.fromCharCode(k);
+  const centerText=(msg,y,c=white,size=16)=>label(cx,y,msg,c,size,"center");
+  const panel=(msg,y,c=white)=>{box(cx-318*s,y-19*s,636*s,38*s);centerText(msg,y,c)};
+  function fill(p,c){
+   g.beginPath();g.moveTo(...p[0]);for(let i=1;i<p.length;i++)g.lineTo(...p[i]);
+   g.closePath();g.fillStyle=c;g.fill();
+  }
+  function orb(x,y,r,c){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill()}
+  if(mode===1){
+   const cards=fields.slice(5),top=cy-cards.length*56*s;
+   box(cx-338*s,top-78*s,676*s,(cards.length*112+144)*s);
+   label(cx-304*s,top-40*s,"WFS   /   화력 지원 선택",mint,23);
+   label(cx+302*s,top-40*s,dry?"SIMULATION":"LIVE",amber,16,"right");
+   cards.forEach((card,i)=>{
+    const [icon,title,eng,desc]=card.split(";"),y=top+i*112*s,enabled=i!==1||air;
+    const c=!enabled?red:i===choice?green:white;
+    box(cx-310*s,y,620*s,100*s,i===choice?"#184337":"#10252a");
+    if(i===choice)box(cx-310*s,y,4*s,100*s,c);
+    label(cx-285*s,y+47*s,icon,c,40);
+    label(cx-220*s,y+24*s,"0"+(i+1)+"   "+title,c,21);
+    label(cx-220*s,y+51*s,eng,mint,15);label(cx-220*s,y+76*s,desc,white,15);
+    label(cx+285*s,y+24*s,enabled?"사용 가능":"비활성",c,15,"right");
+   });
+   centerText("휠 / ↑↓ 선택     좌클릭 / "+vk(keys[3])+" 확정     "+vk(keys[2])+" 종료",cy+cards.length*56*s+25*s);
+   return;
+  }
+  if(mode===2){
+   const pt=(i,j)=>ext.slice(23+i*4+j*2,25+i*4+j*2);
+   const across=(i,f)=>pt(i,0).map((v,k)=>v*(1-f)+pt(i,1)[k]*f);
+   if(!watch||age<600){
+    const c=valid?green:red;
+    g.save();g.globalAlpha=watch?(1-age/600)*(.75+.25*Math.cos(age*.04)):1;
+    const side=[0,1,2,3,4,5,6,7,8];
+    const poly=[...side.map(i=>pt(i,0)),...side.reverse().map(i=>pt(i,1))];
+    if(!poly.flat().includes(-99999)){
+     fill(poly,valid?"rgba(32,255,90,.25)":"rgba(255,35,20,.26)");
+     path([...poly.flat(),...poly[0]],c,2);
+     fill([pt(6,0),across(8,.5),pt(6,1),across(6,.5)],c);
+     for(let i=0;i<6;i+=2){
+      const f=(time*2)%1;
+      const at=(j,b)=>across(j,b).map((v,k)=>v+(across(j+1,b)[k]-v)*f);
+      path([...at(i,.2),...at(i+1,.5),...at(i,.8)],c,3);
+     }
+
+    }else centerText("경로 일부가 시야 밖에 있습니다",h*.24,amber);
+    g.restore();
+   }
+   if(!watch){
+    panel("편대 기총소사   /   "+width+" × "+len+" m     "+(valid?"진입 가능":"경로 확인 필요"),h*.11,valid?green:red);
+    panel("휠 줌  휠 클릭 초기화  Shift+휠 방향  Ctrl+휠 길이  ←→ 시점  좌클릭 확정  "+vk(keys[2])+" 종료",h*.84);
+    path([cx-7,cy,cx+7,cy],white);path([cx,cy-7,cx,cy+7],white);
+   }
+  }
+  if(mode===2&&watch){
+   const size=s*ext[61]/100,life=ext[62];
+   for(let j=63;j+5<ext.length;j+=6){
+    const [ax,ay,x,y,dt,lit]=ext.slice(j,j+6);
+    if(x===-99999||dt<0)continue;
+    if(lit&&ax!==-99999&&dt<95){
+     const f=dt/95;
+     path([ax+(x-ax)*f,ay+(y-ay)*f,x,y],"rgba(255,111,22,.56)",4);
+     path([ax+(x-ax)*f,ay+(y-ay)*f,x,y],"#fff7ba",1.5);
+    }
+    if(dt<life){
+     const q=dt/life;
+     orb(x+q*size*7,y-q*size*24,size*(6+q*12),"rgba(83,72,63,"+(.55*(1-q))+")");
+    }
+    if(dt<220){
+     const q=dt/220;
+     orb(x,y,size*(5+12*q),"rgba(255,101,12,"+(.82*(1-q))+")");
+     orb(x,y,size*6*(1-q),"#ffed9d");
+     for(let k=-2;k<=2;k++)orb(x+size*q*9*k,y-size*q*(22-k*k*3-10*q),size*1.3,"#e8ad67");
+    }
+   }
+  }
+  if(hit>=0&&hit<150)box(0,0,w,h,"rgba(255,198,107,"+(flash*.007*(1-hit/150))+")");
+  if(hit>=0&&hit<500&&hx!==-99999&&blast){
+   for(let i=0;i<12;i++){
+    const f=hit/500;
+    orb(hx+Math.sin(i*23)*f*65*s,hy-f*(40+8*i)*s,blast*.19*s*(1+f),"rgba(240,142,55,"+(.21*(1-f))+")");
+   }
+  }
+  if(watch)centerText(""+(mode===2?"휠 줌  휠 클릭 초기화   ":"")+"우클릭  관전 건너뛰기      "+vk(keys[2])+"  임무 취소",h*.955,white,14);
+  if(debug)label(20,36,"CAM "+[ex,ey,ez].join(" / ")+"    AIR "+(mode===2?ext[60]:0),amber);
+  if(fields[1])panel(fields[1],h*.9);if(fields[2])panel(fields[2],h*.18,amber);
+  return;
+ }
+
  g.setLineDash([10*s,6*s]);ring(22,color);g.setLineDash([]);
  if(a[118]){ring(119,"#43fff2");}
  for(let i=a[118]?215:119;i<a.length;i+=2)diamond(a[i],a[i+1],red,10);
@@ -100,7 +192,7 @@ function frame(input){
  label(ox+17*s,by+17*s,"ALT "+alt+" m   DIST "+(range<0?"--":range)+" m",white,16);
  label(ox+17*s,by+36*s,"지원 "+charges+"/"+cap+"   처치 "+streak+"/"+kills+"   대기 "+delay+"s",mint,14);
  const vk=keyName(key);
- label(ox+658*s,by+26*s,watch?"RMB / "+exit+"  관전 종료":(cool<0?"":cool?"SCAN "+(cool/10).toFixed(1)+"s   ":"["+vk+"] 탐지   "),color,16,"right");
+ label(ox+658*s,by+26*s,watch?"RMB 관전 종료 / "+exit+" 임무 취소":(cool<0?"":cool?"SCAN "+(cool/10).toFixed(1)+"s   ":"["+vk+"] 탐지   "),color,16,"right");
  function caption(text,y,c){
   if(!text)return;
   const width=Math.min(w-20,Math.max(260,text.length*20+44)*s);

@@ -19,3 +19,17 @@ for(const [w,h] of [[1280,720],[1920,1080],[3440,1440],[3840,2160]]){
 }
 assert.equal(jobs.length,1);
 console.log("PASS 1200 mock canvas frames across 4 resolutions, scan, contacts, subtitles, salvo and timeout scheduling");
+for(const [w,h] of [[1280,720],[1920,1080],[3440,1440],[3840,2160]])for(let mode=1;mode<=3;mode++){
+ for(let i=0;i<90;i++){
+  text=[];let a=Array(119).fill(0);
+  const watch=+(i>=30);
+  a.splice(0,5,w,h,watch,+(i!==0),0);
+  let ext=[mode,1,1,i*30,55,16,i*30,1,3,4,1,500,500,500,i*4,600,600,40,100,1,1,2,3];
+  for(let j=0;j<=8;j++)ext.push(500,500-j*40,620,500-j*40);
+  ext.push(0,0,120,850,350,155,520,500,i*5,1);
+  app.window.wfsFrame(a.join(" ")+"|응답||0 8 89 13|"+ext.join(" ")+"|◎;포격;Artillery;좌표|⋀;편대;Strafe;경로");
+  if(mode===1)assert(text.includes("Strafe"));
+  else assert(text.includes("응답"));
+ }
+}
+console.log("PASS 1080 selection, arrow, ground route, cannon and impact frames");

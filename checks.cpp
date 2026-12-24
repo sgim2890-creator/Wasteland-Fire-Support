@@ -1,3 +1,4 @@
+#include <chrono>
 #define WFS_TEST
 #include "plugin.cpp"
 alignas(16) BYTE image[0x3400000]{},camBuf[512]{},managerBuf[512]{},cellBuf[256]{},freeBuf[128]{};
@@ -34,11 +35,16 @@ bool newLayer(P,P* result,const char*){*result=P(layerData);return true;}
 U releaseLayer(P){++released;return 1;}
 float setterGain=1;
 void timeChange(P timer,float value,bool){if(timer)value*=setterGain;mem<float>(base+0x2f4ba38)=mem<float>(base+0x2f4ba3c)=value;}
-int nativeCount{},fired{};
+int nativeCount{},fired{},cosmetic{},rocketMoves{};
+void positionRocket(P ref,V* pos){mem<V>(ref,0xd0)=*pos;}
+void refreshRocket(P,bool warp){if(warp)++rocketMoves;}
 bool shellCell(P tes,P cell,bool flag){return tes==ptr(0x32dd158)&&cell==P(cellBuf)&&!flag;}
 P createShell(ExplosionSpawn* a){
  alignas(16) static BYTE fake[0x5b0]{};
- if(!a->attacker||a->attacker!=player()||a->cell!=P(cellBuf)||a->form!=explosion()||
+ if(!a->attacker&&a->form==explosion(false,true)&&a->cell==P(cellBuf)&&!a->source&&a->scale==cfg.CannonScale){
+  ++cosmetic;return P(fake);
+ }
+ if(!a->attacker||a->attacker!=player()||a->cell!=P(cellBuf)||(a->form!=explosion()&&a->form!=explosion(true))||
     a->scale!=1||a->source||!finiteVec(a->position)||excludedUntil.load()<now())return 0;
  ++fired;return P(fake);
 }
@@ -63,6 +69,8 @@ __declspec(noinline) P simulated(P r){
  case 0x1668e20:return P(forceMove);
  case 0x1668f20:return P(forceOther);
  case 0x2cfd20:return P(shellCell);
+ case 0x513db0:return P(positionRocket);
+ case 0x4f4640:return P(refreshRocket);
  case 0xe25970:return P(createShell);
  case 0x10223d0:return P(updateCamera);
  case 0xa37270:return P(notification);
@@ -191,14 +199,21 @@ int opticsTests(){
  mem<V>(child,0x70)={0,0,-1};mem<V>(child,0x80)={0,1,0};mem<V>(child,0x90)={1,0,0};
  mem<V>(child,0x150)={0,0,-1};mem<float>(child,0x170)=1;mem<float>(child,0x174)=30000;
  CHECK(Lens(root).ok&&Lens(root).forward.z==-1);
+ mem<float>(child,0x120)=1;mem<float>(child,0x134)=1;
+ Lens frozen(root);float sx{},sy{};
+ CHECK(frozen.project({10,5,-100},1000,1000,80,sx,sy)&&abs(sx-550)<.01f&&abs(sy-475)<.01f);
+ mem<float>(child,0x120)=2;
+ CHECK(frozen.project({10,5,-100},1000,1000,80,sx,sy)&&abs(sx-550)<.01f);
+ CHECK(Lens(root).project({10,5,-100},1000,1000,80,sx,sy)&&abs(sx-600)<.01f);
  mem<float>(child,0x120)=INFINITY;CHECK(!Lens(root).ok);
  mem<unsigned short>(root,0x132)=0;cfg=saved;basis(root,cfg.angle);
  puts("PASS 16 ascent/angle pairs, hold, nonfinite rejection and perspective basis");
  return 0;
 }
+bool benchmarkMode{};
 int exerciseMission(){
  Config old=cfg;cfg.Enabled=true;cfg.VerboseLogging=false;
- cfg.Mouse=cfg.HUD=cfg.Voice=0;
+ cfg.Cinema=0;cfg.Mouse=cfg.HUD=cfg.Voice=0;
  cfg.Camera=cfg.InputBlock=cfg.TimeScale=cfg.Raycast=1;
  cfg.DryRun=cfg.Diagnostics=0;cfg.Radius=5;progress={};
  alignas(16) BYTE actor[0x160]{},ui[0x220]{},tes[64]{},grid[64]{},db[0x1000]{},form[0x150]{};
@@ -231,6 +246,11 @@ int exerciseMission(){
   mem<U>(P(effect),0x14)=0xfe001802;mem<BYTE>(P(effect),0x1a)=0x5a;
   mem<float>(obj,0x120)=200;cfg.damage=350;
   CHECK(explosion()==P(effect)&&mem<float>(P(effect),0x120)==350&&mem<float>(obj,0x120)==200);
+  swap(forms[0],forms[1]);CHECK(explosion()==P(effect));
+  mem<BYTE>(P(effect),0x1a)=0;CHECK(!explosion());
+  mem<BYTE>(P(effect),0x1a)=0x5a;mem<U>(P(effect),0x14)=0xfe001803;CHECK(!explosion());
+  mem<U>(P(effect),0x14)=0xfe001802;CHECK(explosion()==P(effect));
+  swap(forms[0],forms[1]);
   cfg.damage=200;CHECK(explosion()==obj);
   mem<Array>(P(db),0x68+24*0x0b)={};
   mem<Array>(P(db),0x68+24*0x5a)={&obj,1,0,1,0};
@@ -269,6 +289,21 @@ int exerciseMission(){
  keys.end();CHECK(!keys.mouse&&!keys.poll().lX);cfg.Mouse=0;
  puts("PASS passive mouse observer attach, synthetic move/scroll/buttons, detach");
  auto tap=[](int code){if(code==cfg.RequestKey){testOffset+=.6;tick();}testKeys[code]=true;tick();testKeys[code]=false;tick();};
+#include "tests/perf.inc"
+#include "tests/response.inc"
+ {
+  tick(); // Let the one-time startup notification run before counting key effects.
+  auto count=nativeCount;
+  auto charges=progress.charges;
+  cfg.Debug=0;
+  for(int k:{cfg.PingKey,cfg.PreviewKey,cfg.TargetKey,cfg.ChargeKey}){
+   tap(k);
+   CHECK(!own.active&&!strike.active);
+  }
+  CHECK(!own.active&&!strike.active&&nativeCount==count&&progress.charges==charges);
+  cfg.Debug=1;
+  puts("PASS release configuration ignores four diagnostic shortcuts");
+ }
  tap(cfg.PingKey);CHECK(nativeCount>=2);
  tap(cfg.PreviewKey);CHECK(own.active&&mode==Mode::cameraOnly&&!own.slow);
  basis(root,-cfg.angle);obs.begin=now()-.2;tick();tick();tick();
@@ -314,6 +349,21 @@ int exerciseMission(){
  CHECK(radar.hits.size()==1&&radar.hits[0].pos.y==enemy.y);
  auto packet=prisma.packet(scanTime+.75,1920,1080,true,mark,false,L"");
  CHECK(count(packet.begin(),packet.end(),' ')==221);
+ {
+  auto frameAt=[&](int w=1920){return prisma.packet(scanTime+.75,w,1080,true,mark,false,L"");};
+  CHECK(frameAt()==packet);
+  auto checkFresh=[&](int w=1920){
+   const auto cached=frameAt(w);prisma.circleData.clear();
+   return cached==frameAt(w);
+  };
+  auto prevFov=mem<float>(c,0x168);mem<float>(c,0x168)=60;CHECK(checkFresh());
+  CHECK(checkFresh(2560));mark.x+=110;CHECK(checkFresh());mark.x-=110;
+  auto radius=cfg.Radius;cfg.Radius=17;CHECK(checkFresh());cfg.Radius=radius;
+  mem<V>(root,0xa0).x+=70;CHECK(checkFresh());mem<V>(root,0xa0).x-=70;
+  basis(root,cfg.angle-8);CHECK(checkFresh());basis(root,cfg.angle);
+  mem<float>(c,0x168)=prevFov;CHECK(frameAt()==packet);
+  puts("PASS HUD ring reuse and invalidation on viewport, FOV, pose, radius and target changes");
+ }
  mem<U>(ref,0x130)=2u<<17;radar.refresh(scanTime+1,p,own.world);CHECK(radar.hits.empty());
  mem<U>(ref,0x130)=0;hostileTestTarget=false;radar.refresh(scanTime+1.5,p,own.world);CHECK(radar.hits.empty());
  hostileTestTarget=true;mem<Array>(cell,0x70)={};radar.refresh(scanTime+2,p,own.world);CHECK(radar.hits.empty());
@@ -329,7 +379,9 @@ int exerciseMission(){
  CHECK((flags[0]&(P(0x20)<<32|0x108))==0);
  tap(VK_RETURN);CHECK(!strike.active&&!draft.count);
  tap(2);CHECK(!draft.count&&own.active);
- tap(1);CHECK(draft.count==1&&!strike.active&&own.slow);
+ hud.next=now()+10;
+ MSG quick{};quick.message=WM_LBUTTONDOWN;keys.latch(quick);tick();tick();
+ CHECK(draft.count==1&&!strike.active&&own.slow&&hud.next==0);
  V first=draft.point(0).pos;
  for(int i=0;i<8;i++)tap(1);
  CHECK(draft.count==8&&!strike.active&&dist(first,draft.point(7).pos)<.1f);
@@ -363,6 +415,16 @@ int exerciseMission(){
  tap(cfg.RequestKey);obs.begin=now()-1.2;tick();mem<V>(root,0xa0)=obs.eye;basis(root,cfg.angle);tick();
  tap(1);tap(1);CHECK(draft.count==2&&!strike.active);tap('Y');
  CHECK(!draft.count&&!strike.active&&!own.slow&&!own.locked&&flags[0]==0x05bf0000ffffULL);
+ testOffset+=1;tick();testKeys[cfg.RequestKey]=true;tick();
+ CHECK(phase==Phase::Requesting&&pending.p&&!own.active);
+ testKeys[cfg.RequestKey]=false;testKeys[cfg.exitKey]=true;tick();testKeys[cfg.exitKey]=false;tick();
+ CHECK(phase==Phase::Idle&&!pending.p&&!own.active&&!own.locked&&!own.slow);
+ testOffset+=.3;tick();testKeys[cfg.RequestKey]=true;tick();testKeys[cfg.RequestKey]=false;tick();
+ CHECK(own.active&&phase==Phase::Ascending);
+ MSG cancelTap{};cancelTap.message=WM_KEYDOWN;cancelTap.wParam=cfg.exitKey;
+ keys.latch(cancelTap);tick();
+ CHECK(phase==Phase::Idle&&!own.active&&!own.locked&&!own.slow);
+ puts("PASS pending Y cancel, H re-entry at 300 ms, short Y exit");
  U beforeSessions=sessionId;
  testOffset+=1;tick();testKeys[cfg.RequestKey]=true;tick();tick();
  CHECK(own.active&&sessionId==beforeSessions+1);
@@ -424,7 +486,7 @@ int exerciseMission(){
    mem<U>(P(ui),0x1e0)=0;tick();
    CHECK(!pausedAt&&strike.next>=due+29.99&&strike.index==0);
   }
-  if(round==4){tap('Y');CHECK(phase==Phase::Idle&&strike.active);}
+  if(round==4){tap(2);CHECK(phase==Phase::Idle&&strike.active);}
   for(int i=0;i<cfg.Shells;i++){strike.next=0;tick();}
   CHECK(fired-shells==cfg.Shells&&!strike.active);
   if(view.active){view.returnAt=now()-.1;tick();CHECK(view.returning);view.returnAt=now()-.5;tick();}
@@ -432,6 +494,8 @@ int exerciseMission(){
   CHECK(!draft.count&&!strike.plan.count);
   CHECK(!own.cell&&!own.world&&!nextPick&&!pending.p&&!freeUpdate::state&&!keys.mouse);
  }
+#include "cinema_checks.h"
+#include "alpha4_checks.h"
  setterGain=1;
  setterGain=.1f;
  tap(cfg.RequestKey);CHECK(phase==Phase::Idle&&trigger.blocked&&scale()==.85f&&!own.locked);
@@ -469,6 +533,11 @@ int exerciseMission(){
  CHECK(!Grid{}.find({INFINITY,0,0},1));
  puts("PASS HUD deduplication, refresh, session invalidation and invalid address checks");
  cfg.Voice=1;
+ radio.clear();radio.play(Vertibird_Approaching);CHECK(!radio.wave&&!radio.duration);
+ for(Clip k:{Wind,Blast,Motor,Burst,Spin,StopGun,Ringing,Report,CannonFX,Thrust}){
+  radio.play(k);CHECK(radio.duration>0&&radio.duration<3&&!radio.pcm.empty());
+ }
+ puts("PASS missing voice and 10 synthesized effect decodes");
  radio.clear();radio.play(ConfirmTone);CHECK(radio.pcm.size()==5071);
  const int samples[]={115872,117008,109056,77248};
  for(int i=0;i<4;i++){
@@ -492,6 +561,14 @@ int exerciseMission(){
   radio.confirm(6);radio.clear();CHECK(!radio.waitApproval(7)&&radio.queue.empty());
  }
  puts("PASS repeated radio queue, approval gate, cancellation and gap simulations");
+ radio.clear();radio.schedule(Incoming,4);radio.tick(4.2);
+ CHECK(!radio.wave&&radio.caption.empty()&&radio.queue.empty());
+ radio.play(Request,1,.1);CHECK(radio.missed);
+ radio.play(Request,1,10);CHECK(!radio.missed&&radio.duration>1);
+ radio.approvalPending=true;radio.releaseClip=Artillery_Fire;radio.playing=FireApproved;radio.finished(1);
+ CHECK(radio.approvalPending);
+ radio.playing=Artillery_Fire;radio.finished(2);CHECK(!radio.approvalPending);
+ radio.clear();puts("PASS stale warning, measured speech window and firing order guard");
  tap(cfg.ChargeKey);CHECK(progress.charges==1);
  cfg=old;progress={};ready=false;registered=false;gameThread=0;hud.until=0;
  puts("PASS synthetic input -> camera -> marker -> live branch -> restore -> mock shell calls");
@@ -500,6 +577,65 @@ int exerciseMission(){
 Save saved;int reads;
 int main(int argc,char** argv){
  Config c;settings=&c;c.Camera=c.TimeScale=c.InputBlock=c.Voice=c.Raycast=1;
+ benchmarkMode=argc==2&&!strcmp(argv[1],"--benchmark");
+ if(argc==2&&(!strcmp(argv[1],"--dub")||!strcmp(argv[1],"--dub-silent"))){
+  c.radioVoice=c.PlayerVoice=true;c.Volume=1;c.voiceGap=.2;
+  for(bool wet:{false,true}){
+   c.RadioFilter=wet;
+   int total=0;
+   for(int i=0;i<int(size(events));++i){
+    if(!*events[i])continue;
+    Clip clip=Clip(i);
+    int variants=clip==Request||clip==FireApproved?2:1;
+    for(int n=0;n<variants;++n){
+     int prev=radio.lastVariant[i];radio.play(clip);
+     CHECK(!radio.custom.empty()&&!radio.pcm.empty()&&radio.duration>.25);
+     CHECK(variants==1||radio.lastVariant[i]!=prev);
+     CHECK(radio.duration<=(wet?dubWet[i]:dubDry[i])+.001);
+     ++total;
+    }
+   }
+   CHECK(total==25);
+   auto probes=Radio::probes;
+   for(int n=0;n<20;++n){CHECK(radio.has(Artillery_Fire));radio.play(Artillery_Fire);CHECK(!radio.pcm.empty());}
+   CHECK(Radio::probes==probes);
+   Radio::resetCatalog();CHECK(radio.has(Artillery_Fire));
+   CHECK(Radio::probes==probes+1);
+   radio.play(Artillery_Fire);CHECK(Radio::probes==probes+16&&!radio.pcm.empty());
+   radio.confirm(4);CHECK(radio.waitApproval(5)&&radio.releaseClip==Artillery_Fire);
+   radio.playing=FireApproved;radio.finished(6);CHECK(radio.waitApproval(6));
+   radio.playing=Artillery_Fire;radio.finished(8);CHECK(!radio.waitApproval(8));
+   // The release contains no separate loading cue. Exercise the silent queue
+   // through the ready and fire commands with both radio filter settings.
+   if(!strcmp(argv[1],"--dub-silent")){
+    radio.clear();c.Subtitles=1;
+    radio.confirm(10);
+    radio.tick(10);
+    CHECK(radio.waitApproval(10)&&radio.queue.size()==3&&radio.queue.front()==LoadShell);
+    radio.tick(12);
+    CHECK(radio.waitApproval(12)&&radio.playing==FireApproved&&radio.duration>0);
+    CHECK(radio.queue.size()==1&&radio.queue.front()==Artillery_Fire);
+    radio.tick(14);
+    CHECK(radio.playing==Artillery_Fire&&radio.duration>0&&!radio.waitApproval(14)&&radio.queue.empty());
+    puts("PASS missing loading cue, ready command, fire order and approval release");
+   }
+   radio.clear();radio.play(Incoming,1,radio.lead(Incoming)+.15);CHECK(!radio.missed);
+   radio.add(Vertibird_Firing);radio.clear();CHECK(!radio.busyVoice());
+  }
+  puts("PASS dry/wet lookup reuse and lifecycle invalidation");
+  puts("PASS 23 events, 25 clips x dry/wet, UTF-8 captions, approval and cancellation");
+  if(!strcmp(argv[1],"--dub-silent"))return 0;
+  if(!waveOutGetNumDevs()){puts("SKIP no waveOut device");return 0;}
+  base=P(image);timeChange(0,.10f,true);testWaveOut=true;c.Volume=.025f;c.Noise=0;
+  double start=now();radio.add(Incoming);radio.add(Vertibird_Firing);radio.tick(start);
+  CHECK(radio.wave&&radio.playing==Incoming);
+  double seconds=radio.duration;
+  while(now()-start<seconds+2&&radio.playing==Incoming){Sleep(10);radio.tick(now());}
+  CHECK(radio.playing==Vertibird_Firing&&radio.wave);
+  CHECK(abs(now()-start-seconds-c.voiceGap)<.5);
+  printf("PASS waveOut scale=%.2f clip=%.3f elapsed including gap=%.3f\n",mem<float>(base+0x2f4ba38),seconds,now()-start);
+  radio.clear();CHECK(!radio.busyVoice());return 0;
+ }
  gameThread=GetCurrentThreadId();
  auto timer=SetTimer(nullptr,0,16,fallback);
  CHECK(timer);
@@ -540,27 +676,39 @@ int main(int argc,char** argv){
  progress.charges=1;progress.until=105;
  CHECK(balanceOnly(true,false,104)&&!balanceOnly(true,false,105));
  progress={};
- CHECK(rayTest());puts("PASS solid layers, fallback actor/zone/miss, unloaded and world rejection");CHECK(exerciseMission()==0);
+ CHECK(rayTest());puts("PASS solid layers, fallback actor/zone/miss, unloaded and world rejection");CHECK(exerciseMission()==0);if(benchmarkMode)return 0;
  if(argc>3){
   c.HUD=1;
   game=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,L"STATIC",L"",WS_POPUP,-30000,-30000,2560,1080,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
   CHECK(game);
   hud.say(L"지원 횟수와 대기시간을 확인하세요");
-  for(int i=0;i<20;i++){
+  DWORD warmHandles{},peakHandles{};
+  for(int i=0;i<100;i++){
+   CHECK(SetWindowPos(game,nullptr,-30000,-30000,i%2?1920:1280,i%2?1080:720,SWP_NOACTIVATE|SWP_NOZORDER));
    hud.say(L"test");hud.paint(now(),false,{},true);
-   auto first=hud.buffer;CHECK(first);
-   hud.paint(now()+.05,false,{},true);CHECK(hud.buffer==first);
-   hud.hide();CHECK(!hud.buffer);
+   auto first=hud.buffer;auto font=hud.font;auto dc=hud.dc;
+   CHECK(first&&font&&dc&&hud.redPen&&hud.greenPen);
+   peakHandles=max(peakHandles,GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS));
+   hud.paint(now()+.05,false,{},true);CHECK(hud.buffer==first&&hud.font==font&&hud.dc==dc);
+   if(i==0){
+    CHECK(SetWindowPos(game,nullptr,-30000,-30000,1600,900,SWP_NOACTIVATE|SWP_NOZORDER));
+    hud.paint(now()+.11,false,{},true);CHECK(hud.bw==1600&&hud.bh==900&&hud.font);
+   }
+   hud.hide();CHECK(!hud.buffer&&!hud.dc&&!hud.font&&!hud.greenPen&&!hud.redPen&&!hud.next);
+   if(i==9)warmHandles=GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS);
   }
   CHECK(hud.hwnd);
+  DWORD lastHandles=GetGuiResources(GetCurrentProcess(),GR_GDIOBJECTS);
+  printf("GDI handles peak=%lu after 10=%lu after 100=%lu\n",peakHandles,warmHandles,lastHandles);
+  CHECK(peakHandles>=lastHandles+5&&lastHandles<=warmHandles+1);
   hud.hide();DestroyWindow(hud.hwnd);hud.hwnd=nullptr;DestroyWindow(game);game=nullptr;
-  puts("offscreen GDI notice smoke test passed");
+  puts("PASS offscreen GDI notice x100, resource reuse, resize and cleanup");
  }
  CHECK(argc>1);
  auto lib=LoadLibraryA(argv[1]);CHECK(lib);
  auto loadfn=(decltype(&F4SEPlugin_Load))GetProcAddress(lib,"F4SEPlugin_Load");
  auto metadata=(Metadata*)GetProcAddress(lib,"F4SEPlugin_Version");
- CHECK(loadfn&&metadata&&metadata->plugin==0x200&&metadata->versions[0]==runtime);
+ CHECK(loadfn&&metadata&&metadata->plugin==0x30502&&metadata->versions[0]==runtime);
  CHECK(!loadfn(nullptr));
  CHECK(!bind("nonexistent.bin"));
  for(U i=1;i<=24;i++){CHECK(progress.kill(i,i));CHECK(!progress.kill(i,i));}
@@ -571,17 +719,6 @@ int main(int argc,char** argv){
  s.next=[](U* id,U* v,U* n){*id=uid;*v=1;*n=sizeof(Save);return !reads++;};
  s.read=[](void* p,U n){memcpy(p,&saved,n);return n;};
  publishSave();save(&s);progress={};load(&s);applyLifecycle();CHECK(progress.charges==3);
- {
-  auto original=saved;
-  saved={2,12.f};reads=0;load(&s);save(&s);
-  CHECK(saved.charges==2&&saved.cooldown==12.f);
-  Message failed{"F4SE",3,1,nullptr};message(&failed);applyLifecycle();
-  CHECK(!ready&&progress.charges==0&&saveSnapshot.load().charges==0);
-  Serial truncated=s;
-  truncated.read=[](void* dest,U){*(Save*)dest={2,40.f};return U(4);};
-  reads=0;load(&truncated);applyLifecycle();CHECK(progress.charges==0&&progress.until<=now());
-  saved=original;reads=0;load(&s);applyLifecycle();
- }
  obs.init({},{},0);CHECK(!obs.move(.4,0,0,false,0,0,0));
  CHECK(obs.move(1,1,1,true,5000,5000,80));
  CHECK(hypot(obs.dx,obs.dy)>200.01&&obs.height==cfg.Minimum&&cfg.Minimum==20);

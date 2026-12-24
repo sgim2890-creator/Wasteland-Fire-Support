@@ -18,6 +18,50 @@ struct Settings {
     char* tail{};double x=strtod(eq+1,&tail);
     if(tail!=eq+1&&tail<=end&&isfinite(x)){
      auto is=[&](const char* k){return !_stricmp(key.c_str(),k);};
+     if(is("iRotor"))c.Rotor=(x>=1);
+     if(is("iRpm"))c.Rpm=int(clamp(x,60.,240.));
+     if(is("iFreeZoom"))c.FreeZoom=(x>=1);
+     if(is("iAirDistance"))c.AirDistance=float(clamp(x,95.,420.)/1.);
+     if(is("iZoomLo"))c.ZoomLo=float(clamp(x,25.,100.)/100.);
+     if(is("iZoomHi"))c.ZoomHi=float(clamp(x,100.,500.)/100.);
+     if(is("iZoomStepRatio"))c.ZoomStepRatio=float(clamp(x,3.,50.)/100.);
+     if(is("iZoomEase"))c.ZoomEase=float(clamp(x,40.,800.)/1000.);
+     if(is("iKeepZoom"))c.KeepZoom=(x>=1);
+     if(is("iPlayerVoice"))c.PlayerVoice=(x>=1);
+     if(is("iRadioFilter"))c.RadioFilter=(x>=1);
+     if(is("iNoise"))c.Noise=int(clamp(x,0.,100.));
+     if(is("iMaster"))c.Master=int(clamp(x,0.,1.));
+     if(is("iDefaultSupport"))c.DefaultSupport=int(clamp(x,0.,1.));
+     if(is("iRemember"))c.Remember=int(clamp(x,0.,1.));
+     if(is("iCinema"))c.Cinema=int(clamp(x,0.,1.));
+     if(is("iFollow"))c.Follow=int(clamp(x,0.,1.));
+     if(is("iOverview"))c.Overview=int(clamp(x,0.,1.));
+     if(is("iImpactSlowMs"))c.ImpactSlowMs=int(clamp(x,0.,700.));
+     if(is("iGapMs"))c.GapMs=int(clamp(x,500.,4000.));
+     if(is("iFlash"))c.Flash=int(clamp(x,0.,80.));
+     if(is("iZoom"))c.Zoom=int(clamp(x,0.,24.));
+     if(is("iAir"))c.Air=int(clamp(x,0.,1.));
+     if(is("iShips"))c.Ships=int(clamp(x,1.,3.));
+     if(is("iVelocity"))c.Velocity=int(clamp(x,10.,80.));
+     if(is("iFlightHeight"))c.FlightHeight=int(clamp(x,18.,100.));
+     if(is("iSpacing"))c.Spacing=int(clamp(x,22.,60.));
+     if(is("iWidth"))c.Width=int(clamp(x,5.,40.));
+     if(is("iLength"))c.Length=int(clamp(x,20.,140.));
+     if(is("iGunDamage"))c.GunDamage=int(clamp(x,0.,1000.));
+     if(is("iQuality"))c.Quality=int(clamp(x,0.,3.));
+     if(is("iTracers"))c.Tracers=int(clamp(x,0.,6.));
+     if(is("iDust"))c.Dust=int(clamp(x,0.,10.));
+     if(is("iEngineVolume"))c.EngineVolume=int(clamp(x,0.,100.));
+     if(is("iRing"))c.Ring=int(clamp(x,0.,1.));
+     if(is("iTelemetry"))c.Telemetry=int(clamp(x,0.,1.));
+     if(is("iVoiceOn"))c.radioVoice=(x>=1);
+     if(is("iSubtitles"))c.Subtitles=(x>=1);
+     if(is("iSkip"))c.AllowEarlyExit=(x>=1);
+     if(is("iAfterMs"))c.ReturnDelayAfterLastImpact=float(clamp(x,0.,8000.)/1000);
+     if(is("iShake"))c.ImpactShakeStrength=float(clamp(x,0.,300.)/100);
+     if(is("iBlast"))c.BlastScale=float(clamp(x,0.,300.)/100);
+     if(is("iShotMin"))c.IntervalMin=float(clamp(x,100.,5000.)/1000);
+     if(is("iShotMax"))c.IntervalMax=float(clamp(x,100.,8000.)/1000);
      if(is("iMode"))c.linked=x==1;
      if(is("iShells"))c.Shells=int(clamp(x,1.,64.));
      if(is("iDamage"))c.damage=int(clamp(x,0.,1000.));
@@ -40,10 +84,11 @@ struct Settings {
   for(int i=0;i<4;i++){
    for(int j=0;j<i;j++)if(assigned[i]==assigned[j])ok=false;
    if(assigned[i]==VK_ESCAPE||assigned[i]==VK_END||
-      (c.Enabled&&(assigned[i]==c.PingKey||assigned[i]==c.TargetKey||assigned[i]==c.PreviewKey||assigned[i]==c.ChargeKey)))ok=false;
+      (c.Enabled&&c.Debug&&(assigned[i]==c.PingKey||assigned[i]==c.TargetKey||assigned[i]==c.PreviewKey||assigned[i]==c.ChargeKey)))ok=false;
   }
   if(ok){c.RequestKey=assigned[0];c.scanKey=assigned[1];c.exitKey=assigned[2];c.confirmKey=assigned[3];}
   else{c.RequestKey='H';c.scanKey='R';c.exitKey='Y';c.confirmKey=VK_RETURN;}
+  c.IntervalMax=max(c.IntervalMax,c.IntervalMin);
   cfg=c;return ok;
  }
  void readSettings(double t,const char* path){

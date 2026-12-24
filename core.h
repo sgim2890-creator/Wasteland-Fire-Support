@@ -15,6 +15,7 @@ struct V{float x{},y{},z{};};
 float dist(V a,V b){return hypot(a.x-b.x,a.y-b.y,a.z-b.z);}
 #ifdef WFS_TEST
 double testOffset{};
+bool testWaveOut{};
 double now(){return GetTickCount64()/1000.+testOffset;}
 #else
 double now(){return GetTickCount64()/1000.;}
@@ -33,7 +34,7 @@ struct Config{
  double scanRadius=read("RadiusMeters",50,1,150,"Scan"),scanHold=read("DurationSeconds",10,1,60,"Scan"),
    scanDelay=read("CooldownSeconds",5,1,60,"Scan"),pulse=read("PulseSeconds",1.2,.25,3,"Scan");
  double hudPeriod=1/read("RefreshHz",30,10,60,"PrismaHUD");
- bool Enabled=debugFlag("Enabled"),VerboseLogging=debugFlag("VerboseLogging","Debug","false"),ShowNotifications=debugFlag("ShowNotifications");
+ bool Enabled=debugFlag("Enabled"),VerboseLogging=debugFlag("VerboseLogging"),ShowNotifications=debugFlag("ShowNotifications");
  bool BypassKillRequirement=debugFlag("BypassKillRequirement"),BypassCooldown=debugFlag("BypassCooldown"),UnlimitedSupport=debugFlag("UnlimitedSupport");
  static double read(const char* k,double d,double lo,double hi,const char* section="WFS"){
   char s[80]{};
@@ -50,7 +51,7 @@ struct Config{
  INTSET(ResetOnDeath,1,0,1); SET(UnitsPerMeter,70,40,100);
  SET(Minimum,20,10,180); SET(Maximum,180,Minimum,300); SET(Altitude,50,Minimum,Maximum);
  SET(Speed,35,1,200); SET(Boost,2.5,1,6); SET(MouseMeters,.07,0,1);
- SET(WheelMeters,8,1,50); SET(Ascent,1,.1,5); SET(Timeout,60,6,120); SET(Slow,.1,.05,1);
+ SET(WheelMeters,8,1,50); SET(Ascent,.6,.1,5); SET(Timeout,60,6,120); SET(Slow,.1,.05,1);
  SET(NoHitTimeout,8,.25,10); float angle=float(read("DownwardAngleDegrees",80,5,89,"Camera"));
  bool hold95=debugFlag("HoldAt95Percent","Camera","false");
  bool holdTop=debugFlag("SkipTacticalViewEnter","Camera","false");
@@ -89,6 +90,70 @@ struct Config{
   Maximum=max(Maximum,Minimum);
   Altitude=float(read("HeightMeters",Altitude,10,Maximum,"Camera"));Minimum=min(Minimum,Altitude);
   Ascent=float(read("TransitionTime",Ascent,.1,5,"Camera"));IntervalMax=max(IntervalMin,IntervalMax);}
+ INTSET(Master,1,0,1);
+ INTSET(DefaultSupport,0,0,1);
+ INTSET(Remember,1,0,1);
+ INTSET(Cinema,1,0,1);
+ INTSET(Follow,1,0,1);
+ INTSET(Overview,1,0,1);
+ INTSET(ImpactSlowMs,300,0,700);
+ INTSET(GapMs,1150,500,4000);
+ INTSET(Flash,35,0,80);
+ INTSET(Zoom,10,0,24);
+ INTSET(Air,1,0,1);
+ INTSET(Ships,3,1,3);
+ INTSET(Velocity,30,10,80);
+ INTSET(FlightHeight,32,18,100);
+ INTSET(Spacing,25,22,60);
+ INTSET(Width,16,5,40);
+ INTSET(Length,55,20,140);
+ INTSET(GunDamage,240,0,1000);
+ INTSET(Quality,1,0,3);
+ INTSET(Tracers,3,0,6);
+ INTSET(Dust,4,0,10);
+ INTSET(EngineVolume,55,0,100);
+ INTSET(Ring,0,0,1);
+ INTSET(Telemetry,0,0,1);
+ SET(FallSeconds,2.2,.6,6); SET(FallHeight,95,25,180); SET(Pullback,.75,.25,3); SET(Margin,1.22,1,2); SET(Ingress,80,30,160); SET(Egress,85,30,160); SET(BlastScale,1,0,3);
+ float VerticalTolerance=float(read("VerticalTolerance",12,2,50,"World"));
+ bool DirectFallback=debugFlag("DirectFallback","World","false");
+ float GunMargin=float(read("GunMargin",.5,0,10,"World"));
+ bool Improved=debugFlag("Improved","AirCamera");
+ float PanSpeed=float(read("PanSpeed",30,1,150,"AirCamera"));
+ float Sensitivity=float(read("Sensitivity",0.042,0.001,1,"AirCamera"));
+ float PanDegrees=float(read("PanDegrees",55,5,160,"AirCamera"));
+ float TacticalHeight=float(read("TacticalHeight",76,20,175,"AirCamera"));
+ float ZoomStep=float(read("ZoomStep",6,1,20,"AirCamera"));
+ float AirDistance=float(read("AirDistance",205,95,420,"AirCamera"));
+ float AirMinimum=float(read("AirMinimum",48,30,110,"AirCamera"));
+ float AirAngle=float(read("AirAngle",38,30,45,"AirCamera"));
+ float AirSide=float(read("AirSide",22,10,45,"AirCamera"));
+ bool Rotor=debugFlag("Rotor","AirCamera"),FreeZoom=debugFlag("FreeZoom","AirCamera"),KeepZoom=debugFlag("KeepZoom","AirCamera","0");
+ int Rpm=int(read("RotorRPM",180,60,240,"AirCamera"));
+ float ZoomLo=float(read("MinRatio",.4,.25,1,"AirCamera")),ZoomHi=float(read("MaxRatio",4,1,5,"AirCamera"));
+ float ZoomStepRatio=float(read("ZoomRate",.16,.03,.5,"AirCamera")),ZoomEase=float(read("ZoomEase",.14,.04,.8,"AirCamera"));
+ bool PlayerVoice=debugFlag("PlayerVoice","RadioKR"),RadioFilter=debugFlag("RadioFilter","RadioKR");
+ int Noise=int(read("Noise",20,0,100,"RadioKR"));
+ bool Cannon=read("ExplosiveCannon",1,0,1,"Effects3")!=0;
+ float CannonScale=float(read("ExplosionScale",1.2,.25,2.5,"Effects3"));
+ float CannonRate=float(read("BurstsPerSecond",7,1,12,"Effects3"));
+ float TracerRate=float(read("TracerDensity",1,0,1,"Effects3"));
+ float SmokeTime=float(read("SmokeSeconds",.85,0,2,"Effects3"));
+ float CannonGain=float(read("ExplosionVolume",.7,0,1,"Effects3"));
+ float RocketScale=float(read("MissileScale",3,1,6,"Effects3"));
+ float AirLift=float(read("AirLift",0,-8,60,"AirCamera"));
+ float AirFov=float(read("AirFov",80,65,95,"AirCamera"));
+ float AirSmooth=float(read("AirSmooth",0.35,0.05,2,"AirCamera"));
+ float AirTransition=float(read("AirTransition",1.25,0.5,4,"AirCamera"));
+ float ObservationStep=float(read("ObservationStep",12,1,45,"AirCamera"));
+ float AirShake=float(read("AirShake",0.05,0,0.5,"AirCamera"));
+ float BirdYaw=float(read("BirdYaw",90,-180,180,"World"));
+ bool DevTests=debugFlag("Enabled","Tests","false");
+ array<int,7> testKeys=[]{
+  array<int,7> values{};
+  for(int i=0;i<7;i++){char key[16];sprintf_s(key,"Test%02d",i+1);values[i]=int(read(key,112+i,3,254,"Tests"));}
+  return values;
+ }();
 #undef SET
 #undef INTSET
 };
@@ -143,7 +208,7 @@ struct Observation{
 } obs;
 struct Spectator{
  bool active{};
- double start{},lastImpact{},returnAt{};
+ double start{},lastImpact{},returnAt{},voiceHoldLimit{};
  float rayZ{};
  V returnFrom{};
  bool returning{};
@@ -172,7 +237,7 @@ struct Barrage{
  V center{};
  int index{},hits{};
  double next{};
- bool active{},preview{},warned{};
+ bool active{},preview{},warned{},incomingQueued{};
  mt19937 rng{U(GetTickCount64())};
  void arm(V v,double t,bool test){plan={};plan.add(v,view.rayZ);center=v;index=hits=0;next=t+cfg.Delay;active=true;preview=test;warned=false;}
  float randomFloat(float a,float b){return uniform_real_distribution<float>(a,b)(rng);}
@@ -185,4 +250,3 @@ struct Barrage{
   hits+=int(hit);active=++index<cfg.Shells;if(active)center=plan.point(index).pos;next=t+randomFloat(cfg.IntervalMin,cfg.IntervalMax);
  }
 } strike;
-

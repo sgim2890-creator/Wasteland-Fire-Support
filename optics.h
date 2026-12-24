@@ -1,7 +1,6 @@
 #pragma once
 // 1.11.240: direct NiCamera child of the camera root, exact vtable match only.
-P sceneCamera(P root){
- if(!accessible(root,0x138))return 0;
+P childOfReadableRoot(P root){
  P data=mem<P>(root,0x128);auto n=mem<unsigned short>(root,0x132);
  if(!n||n>32||n>mem<unsigned short>(root,0x130)||!accessible(data,n*8))return 0;
  for(U i=0;i<n;++i){
@@ -14,10 +13,12 @@ struct Lens{
  P child{};
  V origin{},forward{},right{},up{};
  float nearZ{},farZ{},det{},matrixError{};
+ mutable float cachedFov{},halfTangent{};
+ array<float,16> projection{};
  bool rotationOK{},projectionOK{},ok{};
  explicit Lens(P root){
-  if(!accessible(root,0xb0))return;
-  child=sceneCamera(root);
+  if(accessible(root,0x138))child=childOfReadableRoot(root);
+  else if(!accessible(root,0xb0))return;
   P a=child?child:root;
   origin=mem<V>(a,0xa0);
   V rows[]={mem<V>(a,0x70),mem<V>(a,0x80),mem<V>(a,0x90)};
@@ -32,9 +33,10 @@ struct Lens{
   if(child){
    nearZ=mem<float>(a,0x170);farZ=mem<float>(a,0x174);
    projectionOK=isfinite(nearZ)&&isfinite(farZ)&&nearZ>0&&farZ>nearZ;
-   for(int i=0;i<16;i++)projectionOK&=isfinite(mem<float>(a,0x120+4*i));
+   memcpy(projection.data(),(void*)(a+0x120),sizeof projection);
+   for(float xform:projection)projectionOK&=isfinite(xform);
    // For a perspective camera W is the forward distance in world space.
-   forward=mem<V>(a,0x150);right=rows[2];up=rows[1];
+   forward={projection[12],projection[13],projection[14]};right=rows[2];up=rows[1];
    projectionOK=projectionOK&&unit(forward)&&dotV(forward,rows[0])>.99f;
   }else{
    // Root has a different local basis. Use the Y axis, not the Z row's Y component.
@@ -51,11 +53,12 @@ struct Lens{
   float depth=dotV(forward,d);
   if(depth<=max(1.f,nearZ))return false;
   if(child){
-   auto row=[&](P n){return dotV(mem<V>(child,n),world)+mem<float>(child,n+12);};
-   float clip=row(0x150);if(!(clip>0))return false;
-   x=w*.5f*(1+row(0x120)/clip);y=h*.5f*(1-row(0x130)/clip);
+   auto row=[&](int n){return dotV({projection[n],projection[n+1],projection[n+2]},world)+projection[n+3];};
+   float clip=row(12);if(!(clip>0))return false;
+   x=w*.5f*(1+row(0)/clip);y=h*.5f*(1-row(4)/clip);
   }else{
-   float scale=w*.5f/(depth*tanf(fov*rad*.5f));
+   if(fov!=cachedFov){cachedFov=fov;halfTangent=tanf(fov*rad*.5f);}
+   float scale=w*.5f/(depth*halfTangent);
    x=w*.5f+scale*dotV(d,right);y=h*.5f-scale*dotV(d,up);
   }
   return isfinite(x)&&isfinite(y);

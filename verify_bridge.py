@@ -4,19 +4,32 @@ from pathlib import Path
 esp=Path('WFS_Support.esp').read_bytes()
 pos=24+int.from_bytes(esp[4:8],'little')
 assert esp[:4]==b'TES4' and int.from_bytes(esp[8:12],'little')==512
-for name,local in [(b'GLOB',0x800),(b'EXPL',0x802),(b'QUST',0x801)]:
+records={}
+while pos<len(esp):
  group,size,label=struct.unpack_from('<4sI4s',esp,pos)
- assert group==b'GRUP' and label==name
- tag,n,flags,id=struct.unpack_from('<4sIII',esp,pos+24)
- assert tag==name and n+48==size and id==0x1000000+local
- k=pos+48
+ assert group==b'GRUP'
+ k=pos+24
  while k<pos+size:
-  field,num=struct.unpack_from('<4sH',esp,k)
-  if field==b'DATA':
-   assert num==84 and struct.unpack_from('<f',esp,k+6+28)[0]==200
-  k+=6+num
+  tag,n,flags,fid=struct.unpack_from('<4sIII',esp,k)
+  assert tag==label and fid>>24==1 and fid not in records
+  records[fid]=esp[k+24:k+24+n];k+=24+n
+ assert k==pos+size
  pos+=size
- assert k==pos
+assert len(records)==97 and b'Flight304.nif' in records[0x1000809]
+assert struct.unpack_from('<II',esp,34)==(len(records)+4,(max(records)&0xffffff)+1)
+for fid,body in records.items():
+ if fid<0x1000810:continue
+ name=body[6:].split(b'\0')[0].removeprefix(b'WFS301_')
+ quest=records[0x1000807 if name.startswith(b'Rocket') else 0x1000805]
+ assert struct.pack('<H',len(name))+name+struct.pack('<BBHHI',1,1,0,65535,fid) in quest,name
+for fid,damage,radius in [(0x1000802,200,1000),(0x1000803,240,165)]:
+ data=records[fid].split(b'DATA')[1][2:]
+ assert len(data)==84 and struct.unpack_from('<3f',data,28)==(damage,0,radius)
+assert b'LS_VertibirdFlying.nif' in records[0x1000804]
+assert b'WFSWorld' in records[0x1000805]
+assert Path('WFS_Support.seq').read_bytes()==struct.pack('<III',0x1000801,0x1000805,0x1000807)
+assert b'Rocket01Projectile.nif' in records[0x1000806]
+assert records[0x1000808].endswith(b'DATA'+struct.pack('<H',84)+bytes(84))
 assert pos==len(esp)
 f=io.BytesIO(Path('WFSWorkshopCheck.pex').read_bytes())
 def read(fmt):return struct.unpack('<'+fmt,f.read(struct.calcsize('<'+fmt)))[0]
@@ -89,5 +102,5 @@ assert simulate(sites)==0
 assert simulate(sites,1)==1
 folder=Path('MCM/Config/WastelandFireSupport')
 ids=[x['id'].split(':')[0] for x in json.loads((folder/'config.json').read_text(encoding='utf8'))['content'] if 'id'in x]
-assert len(ids)==14 and ids==[x.split('=')[0] for x in (folder/'settings.ini').read_text().splitlines() if '=' in x]
-print('PASS light plugin records, PEX decode and mock timer, ownership, construction, removal, disabled/deleted, 14 MCM fields')
+assert len(ids)==58 and ids==[x.split('=')[0] for x in (folder/'settings.ini').read_text().splitlines() if '=' in x]
+print('PASS light plugin records, PEX decode and mock timer, ownership, construction, removal, disabled/deleted, 58 MCM fields')

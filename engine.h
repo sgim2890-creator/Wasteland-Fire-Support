@@ -7,15 +7,33 @@ std::atomic<U> sessionId{};
 thread_local bool traceCalls=false;
 DWORD gameThread{};
 wchar_t logPath[MAX_PATH]{};
+// One lazy file open per normal game tick. Outside the tick and in diagnostic
+// mode each line is still closed immediately for crash analysis.
+struct TickLog{
+ inline static thread_local TickLog* current{};
+ TickLog* previous=current;
+ FILE* file{};
+ bool attempted{};
+ TickLog(){current=cfg.Diagnostics||cfg.VerboseLogging?nullptr:this;}
+ ~TickLog(){current=previous;if(file)fclose(file);}
+ FILE* stream(){
+  if(!attempted){attempted=true;_wfopen_s(&file,logPath,L"ab");}
+  return file;
+ }
+};
 void record(const char* fmt,...){
+ if(!*logPath)return;
+ auto* batch=TickLog::current;
  FILE* fp{};
- if(!_wfopen_s(&fp,logPath,L"ab")){
+ if(batch)fp=batch->stream();
+ else _wfopen_s(&fp,logPath,L"ab");
+ if(fp){
   SYSTEMTIME ts{};GetLocalTime(&ts);
   fprintf(fp,"%02u:%02u:%02u.%03u tid=%lu %.3f session=%u ",ts.wHour,ts.wMinute,ts.wSecond,ts.wMilliseconds,GetCurrentThreadId(),now(),sessionId.load());
   va_list a;va_start(a,fmt);vfprintf(fp,fmt,a);va_end(a);
   fputs("\r\n",fp);
-  // Leave physical disk flushing to Windows, never force it from the game timer.
-  fclose(fp);
+  if(!batch)fclose(fp);
+  else if(traceCalls)fflush(fp);
  }
 }
 template<class T>T& mem(P a,P n=0){return *reinterpret_cast<T*>(a+n);}
@@ -53,17 +71,19 @@ bool stateOK(P s,P c,U id){
  return accessible(s,id==3?0x58:0x28,id==3)&&mem<P>(s,0x18)==c&&mem<U>(s,0x20)==id&&
    accessible(mem<P>(s),0x70)&&executable(mem<P>(mem<P>(s),0x60));
 }
-bool cameraOK(P c){
- if(!accessible(c,0x1b0)||!accessible(mem<P>(c,0x20),0xb0))return false;
+// Caller checked the complete camera header in the same read sequence.
+bool cameraFieldsOK(P c){
+ if(!accessible(mem<P>(c,0x20),0xb0))return false;
  P s=mem<P>(c,0x28);
  if(!accessible(s,0x28))return false;
  U id=mem<U>(s,0x20);
  return id<13&&s==mem<P>(c,0xe0+8*id)&&stateOK(s,c,id);
 }
+bool cameraOK(P c){return accessible(c,0x1b0)&&cameraFieldsOK(c);}
 P ptr(P r){return mem<P>(base+r);}
 bool bind(const char* path){
  struct Addr{P id,rva;};
- Addr ids[]={{1305073,0x2685e80},{4799306,0x31f0b80},{2268250,0x1668e20},{2268251,0x1668f20},{2248280,0x10223d0},{2222440,0xa37270},{4796065,0x30e6e58},{2698073,0x32dd370},{4796314,0x30e8930},{4796135,0x30e7100},
+ Addr ids[]={{2201138,0x513db0},{2200740,0x4f4640},{1305073,0x2685e80},{4799306,0x31f0b80},{2268250,0x1668e20},{2268251,0x1668f20},{2248280,0x10223d0},{2222440,0xa37270},{4796065,0x30e6e58},{2698073,0x32dd370},{4796314,0x30e8930},{4796135,0x30e7100},
  {2698044,0x32dd158},{2703179,0x339f420},{2666307,0x2f4ba38},{2666308,0x2f4ba3c},
  {2267970,0x165bae0},{2248368,0x1027920},{2214742,0x827dd0},{2230668,0xcbbb40},
  {2228517,0xc1e820},{2236622,0xe23850},{2200263,0x4cab60},{2277770,0x1878c50},
@@ -201,52 +221,61 @@ bool trace(V from,P world,V& out,V dir={0,0,-1}){
 }
 struct Array{P* data;U cap,pad,size,pad2;bool sane()const{return size<=cap&&size<100000&&(!size||data);}};
 static_assert(sizeof(Array)==24);
-P batterySignal(){
- P d=ptr(0x30e7100);if(!d)return 0;
- if(!accessible(d,0x68+24*0xc))return 0;
- ReadRegions region;
- auto list=mem<Array>(d,0x68+24*0x0b);
- if(!list.sane()||!accessible(P(list.data),list.size*sizeof(P)))return 0;
- for(U i=0;i<list.size;i++){
-  P a=list.data[i];
-  if(!region.has(a,0x38)||(mem<U>(a,0x14)&0xfff)!=0x800||mem<BYTE>(a,0x1a)!=0x0b)continue;
-  P name=mem<P>(a,0x20);
-  if(accessible(name,sizeof("WFS030_BatterySignal"))&&!strcmp((const char*)name,"WFS030_BatterySignal")&&accessible(a,0x38,true))return a;
+// A hint is an array index, never a persisted game address. The current
+// list and candidate are validated on every hit, including after loading.
+template<class Match>
+P findForm(const Array& list,U& hint,ReadRegions& region,Match match){
+ if(!list.sane()||!list.size||!region.has(P(list.data),list.size*sizeof(P)))return 0;
+ if(hint<list.size&&match(list.data[hint]))return list.data[hint];
+ for(U i=0;i<list.size;i++)if(i!=hint&&match(list.data[i])){
+  hint=i;return list.data[i];
  }
  return 0;
 }
-P explosion(){
- P d=ptr(0x30e7100);if(!d)return 0;
+P batterySignal(){
+ P d=ptr(0x30e7100);
+ if(!accessible(d,0x68+24*0xc))return 0;
+ ReadRegions region;
+ static U hint=UINT32_MAX;
+ return findForm(mem<Array>(d,0x68+24*0x0b),hint,region,[&](P a){
+  if(!region.has(a,0x38)||(mem<U>(a,0x14)&0xfff)!=0x800||mem<BYTE>(a,0x1a)!=0x0b)return false;
+  P name=mem<P>(a,0x20);
+  return accessible(name,sizeof("WFS030_BatterySignal"))&&!strcmp((const char*)name,"WFS030_BatterySignal")&&accessible(a,0x38,true);
+ });
+}
+P explosion(bool gun=false,bool visual=false){
+ P d=ptr(0x30e7100);
  if(!accessible(d,0x68+24*0x5b))return 0;
  U wanted=0xae812;
- if(cfg.damage!=200){
+ if(visual||gun||cfg.damage!=200){
   P a=batterySignal();if(!a)return 0;
-  wanted=mem<U>(a,0x14)+2;
+  wanted=mem<U>(a,0x14)+(visual?8:gun?3:2);
  }
- auto& forms=mem<Array>(d,0x68+24*0x5a);
+ static U hints[4]{UINT32_MAX,UINT32_MAX,UINT32_MAX,UINT32_MAX};
+ auto& hint=hints[visual?3:gun?2:cfg.damage!=200?1:0];
  ReadRegions region;
- if(forms.sane()&&region.has(P(forms.data),forms.size*sizeof(P)))for(U i=0;i<forms.size;i++){
-  P a=forms.data[i];if(region.has(a,0x130)&&mem<U>(a,0x14)==wanted&&mem<BYTE>(a,0x1a)==0x5a){
-   if(wanted!=0xae812){
-    if(!accessible(a,0x148,true))return 0;
-    mem<float>(a,0x120)=float(cfg.damage);
-   }
-   return a;
-  }
+ P a=findForm(mem<Array>(d,0x68+24*0x5a),hint,region,[&](P form){
+  return region.has(form,0x130)&&mem<U>(form,0x14)==wanted&&mem<BYTE>(form,0x1a)==0x5a;
+ });
+ if(!a)return 0;
+ if(visual)return region.has(a,0x148)&&mem<float>(a,0x120)==0&&mem<float>(a,0x128)==0?a:0;
+ if(wanted!=0xae812){
+  if(!accessible(a,0x148,true))return 0;
+  mem<float>(a,0x120)=float(gun?cfg.GunDamage:cfg.damage);
  }
- return 0;
+ return a;
 }
 bool nearbyFriendly{};
 const char* rejection="";
 bool deny(const char* reason){rejection=reason;return false;}
-bool safe(V target,P form,bool approval=false){
+bool safe(V target,P form,bool approval=false,bool gun=false){
  rejection="";
  if(approval)nearbyFriendly=false;
  if(!finiteVec(target))return deny("S01 invalid target");
  if(!form)return deny("S02 missing explosion");
  float radius=mem<float>(form,0x128);
  if(!(radius>0&&radius<20000)){record("13 EXPL invalid radius=%g",radius);return deny("S03 invalid blast radius");}
- radius+=cfg.SafetyMargin*cfg.UnitsPerMeter;
+ radius+=(gun?cfg.GunMargin:cfg.SafetyMargin)*cfg.UnitsPerMeter;
  P p=player();
  if(!approval&&!cfg.PlayerDamage&&dist(target,mem<V>(p,0xd0))<=radius){
   record("12/13 player distance=%.1f exclusion=%.1f",dist(target,mem<V>(p,0xd0)),radius);return deny("S04 PlayerDamage=0");
@@ -291,12 +320,12 @@ struct alignas(16) ExplosionSpawn{
 };
 static_assert(offsetof(ExplosionSpawn,attacker)==0x10&&offsetof(ExplosionSpawn,position)==0x40&&
  offsetof(ExplosionSpawn,rotation)==0x50&&offsetof(ExplosionSpawn,scale)==0x80&&sizeof(ExplosionSpawn)==0x90);
-bool fire(V v,P world,P form){
+bool fire(V v,P world,P form,bool gun=false){
  if(!form)return deny("F01 missing EXPL 000AE812");
  P actor=player(),tes=ptr(0x32dd158);
  if(!accessible(actor,0x140)||mem<U>(actor,0x14)!=0x14||mem<BYTE>(actor,0x1a)!=0x41)
   return deny("F08 player unavailable");
- if(!safe(v,form))return false;
+ if(!safe(v,form,false,gun))return false;
  P cell=Grid{}.find(v,world);
  if(!cell||!tes||!call<bool>(0x2cfd20,tes,cell,false))return deny("F09 unavailable impact cell");
  ExplosionSpawn data;
@@ -491,8 +520,9 @@ struct Ownership{
   if(!original||(cameraOn&&(!stateOK(freeState,c,3)||!cameraOK(c)))||
     (original!=mem<P>(c,0xe0)&&original!=mem<P>(c,0x120)))return reject("invalid first/third/free camera state");
   forceManager=manager();
-  forceBefore=accessible(forceManager,0x180)?mem<U>(forceManager,0x120):0;
-  forceOtherBefore=accessible(forceManager,0x180)?mem<U>(forceManager,0x124):0;
+  const bool haveManager=accessible(forceManager,0x180);
+  forceBefore=haveManager?mem<U>(forceManager,0x120):0;
+  forceOtherBefore=haveManager?mem<U>(forceManager,0x124):0;
   old=mem<float>(base+0x2f4ba38);
   if(timeOn&&(!(isfinite(old)&&old>0&&old*cfg.Slow>0)||mem<float>(base+0x2f4ba3c)!=old)){
    record("08 preserve other time owner current=%g target=%g",old,mem<float>(base+0x2f4ba3c));timeOn=false;
@@ -565,4 +595,3 @@ struct Ownership{
   record("pitch requested down=%.2f radians=%.5f",cfg.angle,pitch);
  }
 } own;
-

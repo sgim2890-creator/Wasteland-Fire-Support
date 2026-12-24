@@ -1,10 +1,10 @@
-# WFS v0.2.0 Stable dependency and notice register
+# WFS v3.5.2 Classic dependency and notice register
 
 ## External software used at runtime
 
 - [Fallout 4](https://store.steampowered.com/app/377160/Fallout_4/) — Bethesda Game Studios / Bethesda Softworks. Windows Steam 1.11.240.0 only. Proprietary [game EULA](https://store.steampowered.com/eula/377160_eula_0?eulaLang=english). The DLL uses engine functions and the user's installed Fallout4.esm form 000AE812. No original game archive, executable or model is supplied. The private WFS effect uses game form IDs and the model path from the installed game.
 - [Fallout 4 Script Extender](https://f4se.silverlock.org/) 0.7.9 — Ian Patterson, Stephen Abel and Brendan Borthwick. WFS implements local declarations for the plugin ABI, messaging and serialization. See [PluginAPI.h](https://github.com/ianpatt/f4se/blob/master/f4se/PluginAPI.h) and [the authors' redistribution terms](https://github.com/ianpatt/f4se/blob/master/f4se_readme.txt). Obtain F4SE separately. No F4SE headers, runtime or modified distribution are supplied.
-- [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327?tab=files) — Ryan (Fudgyduff). Required database version-1-11-240-0.bin. The file version is the compatibility key. A separate archive revision was not established. WFS validates 35 ID/RVA pairs against the local file. The source contains those constants, not the library database. The [file permissions](https://www.nexusmods.com/fallout4/mods/47327) do not grant general reupload rights.
+- [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327?tab=files) — Ryan (Fudgyduff). Required database version-1-11-240-0.bin. The file version is the compatibility key. A separate archive revision was not established. WFS validates 37 ID/RVA pairs against the local file. The source contains those constants, not the library database. The [file permissions](https://www.nexusmods.com/fallout4/mods/47327) do not grant general reupload rights.
 
 ## Actual build dependencies
 
@@ -21,11 +21,11 @@ No CommonLibF4 implementation, submodule, header include or linked CommonLibF4 t
 
 OpenAI Codex was used for code, testing and documentation. It is not a runtime dependency. Third-party terms remain with the respective rights holders. See [PERMISSIONS.md](PERMISSIONS.md) for WFS release terms.
 
-## Stable integrations
+## Classic integrations
 
-- Prisma UI by StarkMP, Fallout 4 port by NomadsReach. The source package includes the [modder API header](https://github.com/NomadsReach/framework-F4-Conversion/blob/main/src/PrismaUI_F4_API.h) unmodified, Git blob 81f641fa3470e547f4ca01641b8c3fc385aef4d2. The header explicitly permits copying for plugin development. Preserve PrismaUI-LICENSE.md (under sdk/ in source). The framework, renderer and vendor SDKs are installed separately. WFS uses the V1 interface. No permission to distribute modified framework builds is implied.
+- Prisma UI by StarkMP, Fallout 4 port by NomadsReach. The source package includes the [modder API header](https://github.com/NomadsReach/framework-F4-Conversion/blob/main/src/PrismaUI_F4_API.h) unmodified, Git blob 81f641fa3470e547f4ca01641b8c3fc385aef4d2. The header explicitly permits copying for plugin development. Preserve the [Prisma UI license](sdk/PrismaUI-LICENSE.md). The framework, renderer and vendor SDKs are installed separately. WFS uses the V1 interface. No permission to distribute modified framework builds is implied.
 - [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497) 1.11.240.0. The configuration files are WFS-authored. MCM binaries and scripts are not included.
-- [Caprica](https://github.com/Orvid/Caprica) by Orvid and contributors was consulted for instruction names and format. No Caprica compiler or code is bundled. WFS builds its own quest bytecode and new records with bridge.py. The scripts refer to installed Fallout 4 forms and native methods.
-- Python 3 and Node.js are external development tools. The authored build and validation scripts use standard libraries. The original radio voice recordings by the author are distributed only with the game package. ScanPing and ConfirmTone are generated from make_ping.py.
+- [Caprica](https://github.com/Orvid/Caprica) by Orvid and contributors was consulted for instruction names and format. No Caprica compiler or code is bundled. WFS builds its own quest bytecode and new records with bridge.py, world_quest.py and rocket_quest.py. The scripts refer to installed Fallout 4 forms and native methods.
+- Python 3 and Node.js are external development tools. The authored build and validation scripts use standard libraries. Korean radio uses ElevenLabs synthetic speech. See [asset terms](ASSET_LICENSE.md) for the audio and the locally generated mesh. The mod ships no game archives, fonts, third-party renderer or UI framework binaries.
 
 The project-specific terms in PERMISSIONS.md retain the credited runtime-port exception. No CommonLibF4 implementation was found linked in this build. The notice in NOTICE.txt concerns the MIT references only. For original credits and reference links see Credits.txt.
