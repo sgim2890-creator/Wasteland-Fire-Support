@@ -3,6 +3,7 @@
 #include <dinput.h>
 #include <mmsystem.h>
 #include <deque>
+#include "raven.h"
 #include <vector>
 #include <string>
 HWND game{};
@@ -39,7 +40,7 @@ struct Keys{
     if(msg.wParam>=queued.size()||(msg.lParam&(1u<<30)))return;
     k=int(msg.wParam);
     if(k!=cfg.confirmKey&&k!=cfg.exitKey&&k!=cfg.RecoveryKey&&
-       !(cfg.scan&&k==cfg.scanKey)&&k!=VK_UP&&k!=VK_DOWN)return;
+       !(cfg.scan&&k==cfg.scanKey)&&k!=VK_UP&&k!=VK_DOWN&&!(k>=49&&k<=51)&&!raven.running())return;
     break;
    default:return;
   }
@@ -75,7 +76,7 @@ struct Keys{
      msg.message==WM_LBUTTONDBLCLK||msg.message==WM_RBUTTONDBLCLK)return true;
   if(msg.message!=WM_KEYDOWN)return false;
   const int k=int(msg.wParam);
-  return k==cfg.RequestKey||k==cfg.RecoveryKey||(cfg.scan&&k==cfg.scanKey)||
+  return raven.running()||(k>=49&&k<=51)||k==cfg.RequestKey||k==cfg.RecoveryKey||(cfg.scan&&k==cfg.scanKey)||
    k==cfg.confirmKey||k==cfg.exitKey||k==VK_ESCAPE||k==VK_NEXT||k==VK_PRIOR||k==VK_SHIFT||
    k==VK_LEFT||k==VK_RIGHT||k==VK_UP||k==VK_DOWN||k=='W'||k=='A'||k=='S'||k=='D';
  }
@@ -199,7 +200,7 @@ struct Radio{
   deadline=t+25;
   releaseClip=has(Artillery_Fire)?Artillery_Fire:FireApproved;
   if(releaseClip==Artillery_Fire){
-   queue.clear();add(sessionId.load()%4?CoordinateConfirmed:Support_Accepted);add(LoadShell);add(FireApproved);add(Artillery_Fire);
+   queue.clear();add(sessionId.load()%4?CoordinateConfirmed:Support_Accepted);add(FireApproved);add(Artillery_Fire);
   }else{add(CoordinateConfirmed);add(FireApproved);}
  }
  bool waitApproval(double t){
@@ -259,6 +260,7 @@ struct Radio{
   return f;
  }
  void play(Clip id,float gain=1,double window=1e9){
+  rc::Scope playbackRC("radio_fx");
   missed=false;
   duration=0;custom.clear();
   char path[180];sprintf_s(path,"Data\\Sound\\FX\\WastelandFireSupport\\%s.wav",names[id]);
@@ -442,7 +444,7 @@ struct Overlay{
    float fov=mem<float>(own.cam,0x168);fov=isfinite(fov)?clamp(fov,40.f,140.f):80.f;
    float scale=x/tan(fov*.008726646f)/max(1.f,valid?(obs.eye.z-mark.z)/cfg.UnitsPerMeter:obs.height);
    int r=int(clamp(scale*cfg.Radius,4.f,float(w*2)));
-   if(sortie.menu){label(h/3,L"01  ◎  포격 지원   Artillery Strike",sortie.air()?red:green);label(h/3+42,L"02  편대 기총소사 · Prisma UI 필요",red);label(h/3+84,L"휠 / ↑↓ 선택    좌클릭 / 확인 키",green);}
+   if(sortie.menu&&!ticket::token){label(h/3,L"01  ◎  포격 지원   Artillery Strike",sortie.choice?red:green);label(h/3+42,L"02  편대 기총소사 · Prisma UI 필요",red);label(h/3+84,L"03  건십 · Prisma UI 필요",red);label(h/3+126,L"휠 / ↑↓ 선택    좌클릭 / 확인 키",green);}
    if(!view.active&&!sortie.air())Ellipse(dc,x-r,y-r,x+r,y+r);
    Lens lens(mem<P>(own.cam,0x20));
    float sx{},sy{};

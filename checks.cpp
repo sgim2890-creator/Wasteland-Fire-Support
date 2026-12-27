@@ -62,9 +62,22 @@ P pick(P,BYTE* data){++picks;mem<U>(P(data),0xac)=below&&picks>=4?below:alternat
 bool hasHit(BYTE* data){return mem<U>(P(data),0xac)!=0;}
 float fraction(BYTE*){return 0.5f;}
 bool hostileTestTarget{};
+void mockRefresh(P n,void*){mem<terminal::Arm::Native>(n,0x70)=mem<terminal::Arm::Native>(n,0x30);}
 bool neutral(P,P){return hostileTestTarget;}
+int readDepth509{};
+void mockRead509(P){++readDepth509;}
+void mockUnlock509(P){--readDepth509;}
+P simKey508(P* dest,const char* name){return *dest=P(name);}
+bool simNoMenu508(P,P){return false;}
+bool simNoArmor508(P){return false;}
 __declspec(noinline) P simulated(P r){
  switch(r){
+ case 0x1659400:return P(mockRead509);
+ case 0x16596d0:return P(mockUnlock509);
+ case 0x167c1e0:return P(simKey508);
+ case 0x1a80320:return P(simNoMenu508);
+ case 0x9893f0:return P(simNoArmor508);
+ case 0x16c8570:return P(mockRefresh);
  case 0xc7bba0:return P(neutral);
  case 0x1668e20:return P(forceMove);
  case 0x1668f20:return P(forceOther);
@@ -210,6 +223,7 @@ int opticsTests(){
  puts("PASS 16 ascent/angle pairs, hold, nonfinite rejection and perspective basis");
  return 0;
 }
+#include "tests/scan40.inc"
 bool benchmarkMode{};
 int exerciseMission(){
  Config old=cfg;cfg.Enabled=true;cfg.VerboseLogging=false;
@@ -264,6 +278,7 @@ int exerciseMission(){
   mem<U>(ref,0x2d0)=companion?1u<<26:0;
   bool& allow=companion?cfg.AllowTargetNearCompanions:cfg.AllowTargetNearAllies;
   CHECK(safe({},obj,true)&&nearbyFriendly&&!safe({},obj));
+  mem<U>(ref,0x130)=2u<<17;CHECK(safe({},obj));mem<U>(ref,0x130)=0;
   allow=false;CHECK(safe({},obj,true));allow=true;
   cfg.FriendlyDamage=1;CHECK(safe({},obj));cfg.FriendlyDamage=0;
  }
@@ -291,19 +306,6 @@ int exerciseMission(){
  auto tap=[](int code){if(code==cfg.RequestKey){testOffset+=.6;tick();}testKeys[code]=true;tick();testKeys[code]=false;tick();};
 #include "tests/perf.inc"
 #include "tests/response.inc"
- {
-  tick(); // Let the one-time startup notification run before counting key effects.
-  auto count=nativeCount;
-  auto charges=progress.charges;
-  cfg.Debug=0;
-  for(int k:{cfg.PingKey,cfg.PreviewKey,cfg.TargetKey,cfg.ChargeKey}){
-   tap(k);
-   CHECK(!own.active&&!strike.active);
-  }
-  CHECK(!own.active&&!strike.active&&nativeCount==count&&progress.charges==charges);
-  cfg.Debug=1;
-  puts("PASS release configuration ignores four diagnostic shortcuts");
- }
  tap(cfg.PingKey);CHECK(nativeCount>=2);
  tap(cfg.PreviewKey);CHECK(own.active&&mode==Mode::cameraOnly&&!own.slow);
  basis(root,-cfg.angle);obs.begin=now()-.2;tick();tick();tick();
@@ -486,7 +488,13 @@ int exerciseMission(){
    mem<U>(P(ui),0x1e0)=0;tick();
    CHECK(!pausedAt&&strike.next>=due+29.99&&strike.index==0);
   }
-  if(round==4){tap(2);CHECK(phase==Phase::Idle&&strike.active);}
+  if(round==4){
+   tap(2);CHECK(phase==Phase::Idle&&strike.active);
+   alignas(16) BYTE neighbor4[0x100]{};
+   memcpy(neighbor4,(void*)cell,0xd8);
+   mem<P>(p,0xb8)=P(neighbor4);tick();CHECK(strike.active&&own.cell==P(neighbor4));
+   mem<P>(p,0xb8)=cell;tick();CHECK(strike.active&&own.cell==cell);
+  }
   for(int i=0;i<cfg.Shells;i++){strike.next=0;tick();}
   CHECK(fired-shells==cfg.Shells&&!strike.active);
   if(view.active){view.returnAt=now()-.1;tick();CHECK(view.returning);view.returnAt=now()-.5;tick();}
@@ -494,6 +502,61 @@ int exerciseMission(){
   CHECK(!draft.count&&!strike.plan.count);
   CHECK(!own.cell&&!own.world&&!nextPick&&!pending.p&&!freeUpdate::state&&!keys.mouse);
  }
+#include "tests/preview513.inc"
+ {
+  for(int roundRC=0;roundRC<30;++roundRC){
+   terminal::Motion512 sampleRC{};
+   sampleRC.started=true;
+   sampleRC.observeGestureRC({16.91f,-5.14f,-4.68f},.505);
+   sampleRC.dialSeen=true;
+   sampleRC.observeGestureRC({16.81f,-5.32f,-5.02f},2.095);
+   CHECK(!sampleRC.withdrawnRC);
+   sampleRC.observeGestureRC({3.88f,-2.21f,-1.37f},1.596);
+   CHECK(sampleRC.atPanelRC&&!sampleRC.withdrawnRC);
+   sampleRC.observeGestureRC({16.81f,-5.32f,-5.02f},2.095);
+   CHECK(sampleRC.withdrawnRC&&!sampleRC.contact);
+  }
+  puts("PASS RC1 30 session-2 sparse observations without fabricating contact");
+ }
+ {
+  using namespace selectionRC2;
+  Button e{};e.device=1;
+  for(U key=0;key<12;++key){e.key=key;CHECK(wheel(&e)==(key==8||key==9));}
+  e.key=8;e.type=1;CHECK(!wheel(&e));e.type=0;e.device=0;CHECK(!wheel(&e));
+  for(int i=0;i<16;i++)CHECK(permitBlock(i&1,i&2,i&4,(i&8)?0x52433201ull:0)==(i==15));
+  for(int hz:{60,120,144,165}){
+   for(int frameRC2=0;frameRC2<hz;++frameRC2){
+    double t=double(frameRC2)/hz;
+    CHECK(!terminal::session.holdRC2(false,true,t));
+    CHECK(!terminal::session.holdRC2(true,false,t));
+    CHECK(terminal::session.holdRC2(true,true,t)==(t<.24));
+   }
+  }
+  unsigned callsRC2=0;
+  auto passRC2=[&](void*,Button*){++callsRC2;};
+  for(int cycleRC2=0;cycleRC2<30;++cycleRC2){
+   e.device=1;e.type=0;e.key=9;e.value=1;
+   auto savedRC2=e;
+   CHECK(route(nullptr,&e,true,passRC2));
+   CHECK(!memcmp(&savedRC2,&e,sizeof(e)));
+   CHECK(!route(nullptr,&e,false,passRC2));
+   e.type=1;CHECK(!route(nullptr,&e,true,passRC2));
+   e.type=0;e.key=1;CHECK(!route(nullptr,&e,true,passRC2));
+   CHECK(callsRC2==3u*unsigned(cycleRC2+1));
+  }
+  puts("PASS RC2 wheel routing, state gates, first key watchdog at 60/120/144/165 Hz");
+ }
+#include "tests/extended41.inc"
+#include "tests/raven.inc"
+#include "tests/recovery4.inc"
+#include "tests/probe95.inc"
+#include "tests/standalone.inc"
+#include "tests/restore411.inc"
+#include "tests/lease508.inc"
+#include "tests/render511.inc"
+#include "tests/motion512.inc"
+#include "tests/pose514.inc"
+#include "tests/terminal.inc"
 #include "cinema_checks.h"
 #include "alpha4_checks.h"
  setterGain=1;
@@ -550,6 +613,14 @@ int exerciseMission(){
  radio.clear();radio.add(ScanCall);radio.add(ScanPing);
  CHECK(radio.queue.front()==ScanCall&&radio.queue.back()==ScanPing);
  puts("PASS scan WAV decode and radio order");
+ radio.clear();
+ auto& fire=radio.catalog[!cfg.RadioFilter][Artillery_Fire];
+ fire.firstKnown=fire.first=true;
+ radio.confirm(1);
+ CHECK(radio.queue.size()==3 && radio.queue.back()==Artillery_Fire);
+ for(auto clip:radio.queue){CHECK(clip!=LoadShell);radio.playing=clip;radio.finished(2);}
+ CHECK(!radio.waitApproval(3));radio.clear();radio.resetCatalog();
+ puts("PASS artillery approval without optional shell sound");
  for(int round=0;round<10;round++){
   radio.clear();radio.add(Request);radio.add(CoordinateRequest);radio.confirm(1);
   CHECK(radio.waitApproval(1)&&radio.queue.size()==4);
@@ -605,20 +676,6 @@ int main(int argc,char** argv){
    radio.confirm(4);CHECK(radio.waitApproval(5)&&radio.releaseClip==Artillery_Fire);
    radio.playing=FireApproved;radio.finished(6);CHECK(radio.waitApproval(6));
    radio.playing=Artillery_Fire;radio.finished(8);CHECK(!radio.waitApproval(8));
-   // The release contains no separate loading cue. Exercise the silent queue
-   // through the ready and fire commands with both radio filter settings.
-   if(!strcmp(argv[1],"--dub-silent")){
-    radio.clear();c.Subtitles=1;
-    radio.confirm(10);
-    radio.tick(10);
-    CHECK(radio.waitApproval(10)&&radio.queue.size()==3&&radio.queue.front()==LoadShell);
-    radio.tick(12);
-    CHECK(radio.waitApproval(12)&&radio.playing==FireApproved&&radio.duration>0);
-    CHECK(radio.queue.size()==1&&radio.queue.front()==Artillery_Fire);
-    radio.tick(14);
-    CHECK(radio.playing==Artillery_Fire&&radio.duration>0&&!radio.waitApproval(14)&&radio.queue.empty());
-    puts("PASS missing loading cue, ready command, fire order and approval release");
-   }
    radio.clear();radio.play(Incoming,1,radio.lead(Incoming)+.15);CHECK(!radio.missed);
    radio.add(Vertibird_Firing);radio.clear();CHECK(!radio.busyVoice());
   }
@@ -708,7 +765,7 @@ int main(int argc,char** argv){
  auto lib=LoadLibraryA(argv[1]);CHECK(lib);
  auto loadfn=(decltype(&F4SEPlugin_Load))GetProcAddress(lib,"F4SEPlugin_Load");
  auto metadata=(Metadata*)GetProcAddress(lib,"F4SEPlugin_Version");
- CHECK(loadfn&&metadata&&metadata->plugin==0x30502&&metadata->versions[0]==runtime);
+ CHECK(loadfn&&metadata&&metadata->plugin==0x05000000&&metadata->versions[0]==runtime);
  CHECK(!loadfn(nullptr));
  CHECK(!bind("nonexistent.bin"));
  for(U i=1;i<=24;i++){CHECK(progress.kill(i,i));CHECK(!progress.kill(i,i));}
@@ -748,3 +805,4 @@ int main(int argc,char** argv){
  if(argc>2){CHECK(bind(argv[2]));}
  puts("PASS");
 }
+

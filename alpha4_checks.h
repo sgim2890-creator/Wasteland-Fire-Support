@@ -1,13 +1,9 @@
 {
  Config prior=cfg;
- wchar_t* supplied=nullptr;
- size_t pathLength{};
- _wdupenv_s(&supplied,&pathLength,L"WFS_MESH_ARCHIVE");
- const filesystem::path archive=supplied?supplied:L"";
- free(supplied);
+ const filesystem::path archive=L"Data/Fallout4 - Meshes.ba2";
  if(filesystem::exists(archive)){
   for(int i=0;i<2;i++){
-   rotors::prepare("fixture",archive);
+   rotors::prepare("../build/fixture",archive);
    CHECK(rotors::available);
   }
   rotors::available=false;

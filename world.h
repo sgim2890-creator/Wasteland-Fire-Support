@@ -22,13 +22,13 @@ struct Channel {
   }
   first=start;
   for(int i=0;i<Size;i++)if(!valid(i)){
-   record("WORLD failed missing/mismatched global %s check WFS_Support.esp",names[i]);first=0;return false;
+   record("WORLD failed missing/mismatched global %s check Alpha4 ESP",names[i]);first=0;return false;
   }
   return true;
  }
  float read(int i)const{return valid(i)?mem<float>(globals[i],0x30):-999.f;}
  void write(int i,float value){if(valid(i)&&isfinite(value))mem<float>(globals[i],0x30)=value;}
- void clear(){write(Command,0);write(Go,0);write(Combat,0);write(RocketCmd,0);}
+ void clear(){write(GSession,0);write(GOrder,0);write(Command,0);write(Go,0);write(Combat,0);write(RocketCmd,0);}
 } channel;
 }
 struct ReleaseAudit{

@@ -1,3 +1,4 @@
+#include <DirectXMath.h>
 #include "interface.h"
 #include <mutex>
 #include <atomic>
@@ -23,8 +24,11 @@ atomic_bool ready{},dead{};
 atomic<double> excludedUntil{};
 #include "damage.h"
 mutex eventLock;
-vector<U> deaths;
-atomic_bool killsPending{};
+#include "Evidence.h"
+struct KillInfo{U id;bool head,legend;};
+vector<KillInfo> deaths;
+atomic_bool killsPending{},watchDeaths{};
+vector<U> gone41;
 struct Death{P victim,killer;bool final;};
 struct Listener{
  virtual ~Listener()=default;
@@ -34,9 +38,10 @@ struct Listener{
    P p=player();if(!accessible(p,0x140))return 0;
    if(now()<excludedUntil.load())record("death victim=%08X killerPlayer=%d final=%d",mem<U>(e.victim,0x14),e.killer==p,e.final);
    if(e.victim==p){dead=true;return 0;}
+   if(watchDeaths){lock_guard guard(eventLock);if(gone41.size()<256)gone41.push_back(mem<U>(e.victim,0x14));}
    if(e.killer==p&&now()>=excludedUntil&&mem<BYTE>(e.victim,0x1a)==0x41&&accessible(e.victim,0x2d4)&&hostile(e.victim,p)){
     lock_guard guard(eventLock);
-    if(deaths.size()<512){deaths.push_back(mem<U>(e.victim,0x14));killsPending=true;}
+    if(deaths.size()<512){deaths.push_back({mem<U>(e.victim,0x14),standalone::headshot(e.victim),standalone::legendary(e.victim)});killsPending=true;}
    }
   }catch(...){record("death event error");}
   return 0;
@@ -112,8 +117,17 @@ bool testMode=true,arrived=false,valid=false,registered=false,charged=false;
 double priorCooldown{},lastLog{},subscribeAt{},pausedAt{};
 V mark{},lastOrigin{},lastDirection{};
 double nextPick{};
+namespace recovery4 {
+ int scenario{},route=-1;
+ double start{};
+ uint64_t id{};
+ int kind=-1;
+ void clear(){route=-1;raven.direct=raven.batteryDenied=false;}
+}
 void releaseSessionData(){
  if(own.active||strike.active||own.cam||own.locked||own.slow)return;
+ if(ticket::token){record("[WFS_SESSION] end request=%llu started=%d",ticket::token,ticket::started);ticket::close(!ticket::started);}
+ recovery4::clear();
  own.cell=own.world=own.original=own.freeState=own.forceManager=0;
  sortie.reset();obs={};view={};mark=markerPos=lastOrigin=lastDirection={};nextPick=0;
  draft={};strike.plan={};strike.center={};strike.next=0;strike.warned=false;
@@ -199,86 +213,127 @@ bool snapshotFieldsOK(P p,P c){
 bool snapshotOK(P p,P c,P u){
  return accessible(p,0x140)&&accessible(c,0x1b0)&&accessible(u,0x1f8)&&snapshotFieldsOK(p,c);
 }
-void restore(const char* why){
+#include "range41.h"
+#include "contacts41.h"
+#include "reinforcement.h"
+#include "cinematic.h"
+#include "terminal.h"
+#include "manual510.h"
+#include "SupportView.h"
+void restore(const char* why,bool allowReturn=true){
+ rc::Scope perfExitRC("camera_restore");
+ gunship::close();
  pending={};noticeQueued=false;
  if((phase==Phase::Idle||phase==Phase::Cleanup)&&!own.active&&!audit.live&&!view.active&&!own.slow&&!own.cam&&!own.locked&&!keys.mouse)return;
- record("14 exit request=%s phase=%d pendingTask=0",why,int(phase));
+ record("[WFS_CLEANUP] 14 exit request=%s phase=%d pendingTask=0",why,int(phase));
  traceCalls=cfg.Diagnostics;
  transition(Phase::Returning,why);
  if(audit.live&&ready)audit.log("TACTICAL_VIEW_EXIT");
  rocket.stop();airTarget.reset();director.stop();draft={};radar.reset();view.active=view.returning=false;freeUpdate::end();keys.end();own.restore();traceCalls=false;
  transition(Phase::Cleanup,why);
+ terminal::session.finish(why,allowReturn);
  valid=arrived=fixedMarker=acquired=false;hud.hide();audit.exit();
  if(own.timeFault&&!trigger.blocked)trigger.fault(now(),"timer fault at cleanup",true);
  if(!own.slow&&!own.locked&&!own.cam&&!keys.mouse)transition(Phase::Idle,why);
- record("14 restore %s timerPending=%d inputPending=%d cameraPending=%d",why,own.slow,own.locked,own.cam!=0);
+ record("[WFS_RESTORE] 14 restore %s timerPending=%d inputPending=%d cameraPending=%d",why,own.slow,own.locked,own.cam!=0);
 }
-void abortMission(const char* why,bool announce=false){
- aircraft.stop(why);devTest=0;stopSounds();restore(why);
+namespace quick { int commit=-1; bool queued=false; }
+void abortMission(const char* why,bool announce=false,const char* origin=__builtin_FUNCTION(),int line=__builtin_LINE()){
+ const bool complete=!strcmp(why,"RAVEN released")&&(!ticket::token||ticket::started);
+ const bool cancelled=strstr(why,"cancel")||strstr(why,"Cancel")||strstr(why,"emergency")||strstr(why,"close menu");
+ record("[%s] request=%llu type=%d previous=%d current=cleanup reason=%s trigger=%s:%d elapsed=%.3f timer=%s owner=%s pending=%d rounds=%zu processed=%d nativeExplosions=%d",
+  complete?"WFS_CLEANUP":"WFS_CANCEL",recovery4::id,recovery4::kind,int(phase),why,origin,line,
+  recovery4::start?now()-recovery4::start:0.,strike.active?"delivery":raven.running()?"gunship":pending.p?"terminal":own.active?"camera":"none",
+  own.cam?"WFS":"game",pending.p!=0,raven.rounds.size(),strike.index,strike.preview?0:strike.hits);
+ if(strstr(why,"timeout")||strstr(why,"watchdog"))record("[WFS_TIMEOUT] reason=%s",why);
+ recovery4::clear();
+ terminal::fx3.drain(true);
+ quick::queued=false;quick::commit=-1;
+ if(ticket::token&&!ticket::started&&strike.active)progress.until=priorCooldown;
+ aircraft.stop(why);devTest=0;stopSounds();restore(why,!strcmp(why,"RAVEN released")||!strcmp(why,"all blocked"));
+ if(terminal::session.returning&&strcmp(why,"PDA gate rejected")&&strcmp(why,"PDA test complete")&&strcmp(why,"RAVEN released")&&strcmp(why,"all blocked"))terminal::session.finish(why,false);
  if(strike.active&&charged&&!strike.hits&&!gunAudit.placed){
   progress.charges=min(cfg.MaxCharges,progress.charges+1);progress.until=priorCooldown;record("refunded");
  }
- gunAudit.finish(why);pausedAt=0;strike.active=charged=false;releaseSessionData();radio.clear();hud.until=0;hud.hide();
- if(announce){radio.add(Cancel);radio.add(RadioEnd);hud.say(L"지원 요청 취소");}
+ gunAudit.finish(why);pausedAt=0;strike.active=charged=false;
+ // Keep the reservation through scene and camera teardown.
+ ticket::close(!ticket::started&&!cancelled&&!complete);
+ releaseSessionData();radio.clear();hud.until=0;hud.hide();
+ if(announce){record("[WFS_CANCEL] notice=Cancel reason=%s",why);radio.add(Cancel);radio.add(RadioEnd);hud.say(L"지원 요청 취소");}
 }
 struct Save{int charges;float cooldown;};
 static_assert(sizeof(Save)==8);
-atomic<Save> saveSnapshot{};
+atomic<Save> saveSnapshot{},gunSnapshot{};
+constexpr U gunRecord=0x34475357;
 struct Lifecycle{
  atomic_bool dirty{};
  mutex lock;
  bool reset{},resume{},cancel{};
- Save incoming{};
+ Save incoming{},gun{};standalone::State support{},cached{};
 } lifecycle;
+constexpr U scoreRecord=0x35534657;
 void publishSave(){
+ {lock_guard guard(lifecycle.lock);lifecycle.cached=standalone::bank.snapshot(now());}
+ gunSnapshot.store({int(raven.seen),float(max(0.,raven.cooldown-now()))});
  Save data{progress.charges,float(max(0.,progress.until-now()))};
  if(strike.active&&charged&&!strike.hits&&!gunAudit.placed){data.charges=min(cfg.MaxCharges,data.charges+1);data.cooldown=0;}
  auto previous=saveSnapshot.load();
  if(previous.charges!=data.charges||previous.cooldown!=data.cooldown)saveSnapshot.store(data);
 }
 void save(const Serial* s){
+ standalone::State scoreData;
+ {lock_guard guard(lifecycle.lock);scoreData=lifecycle.cached;}
+ if(!s->write(scoreRecord,1,&scoreData,sizeof scoreData))record("WFS score save failed");
+ auto gun=gunSnapshot.load();
+ if(!s->write(gunRecord,1,&gun,sizeof gun))record("RAVEN save failed");
  auto data=saveSnapshot.load();
  if(!s->write(uid,1,&data,sizeof data))record("save write rejected uid=%08X bytes=%zu",uid,sizeof data);
 }
-void clearSession(Save incoming={}){
- lock_guard guard(lifecycle.lock);ready=false;lifecycle.reset=true;lifecycle.resume=false;lifecycle.incoming=incoming;lifecycle.dirty=true;
+void clearSession(Save incoming={},Save gun={},standalone::State support={}){
+ lock_guard guard(lifecycle.lock);ready=false;lifecycle.reset=true;lifecycle.resume=false;lifecycle.support=lifecycle.cached=support;lifecycle.incoming=incoming;lifecycle.gun=gun;lifecycle.dirty=true;
 }
 void applyLifecycle(){
  if(!lifecycle.dirty.load())return;
- bool reset,resume,cancel;Save data;
+ bool reset,resume,cancel;Save data,gun;standalone::State support;
  {
   lock_guard guard(lifecycle.lock);
-  reset=lifecycle.reset;resume=lifecycle.resume;cancel=lifecycle.cancel;data=lifecycle.incoming;
+  support=lifecycle.support;reset=lifecycle.reset;resume=lifecycle.resume;cancel=lifecycle.cancel;data=lifecycle.incoming;gun=lifecycle.gun;
   lifecycle.reset=lifecycle.resume=lifecycle.cancel=false;lifecycle.dirty=false;
  }
  if(reset){
-  bus::channel.first=0;
+  if(manual510::enabled)manual510::monitor.reset();
+  bus::channel.first=0;raven.cooldown=0;raven.seen=false;raven.direct=false;
   Radio::resetCatalog();
-  trigger.armed=false;trigger.releaseSince=now();pausedAt=0;battery.clear();audit.before.reset();audit.after=0;abortMission("session");keys.monitorUntil=0;radar.reset();radar.readyAt=0;own.verifyUntil=0;progress={};dead=false;excludedUntil=0;announced=false;statusAt=0;
+  trigger.armed=false;trigger.releaseSince=now();pausedAt=0;battery.clear();audit.before.reset();audit.after=0;abortMission("session");keys.monitorUntil=0;radar.reset();radar.readyAt=0;own.verifyReturn();progress={};standalone::reset(support);dead=false;excludedUntil=0;announced=false;statusAt=0;
+  raven.seen=gun.charges==1;raven.cooldown=now()+(isfinite(gun.cooldown)?clamp(gun.cooldown,0.f,3600.f):0.f);gunSnapshot.store(gun);
   progress.charges=clamp(data.charges,0,cfg.MaxCharges);
   if(isfinite(data.cooldown))progress.until=now()+clamp(data.cooldown,0.f,3600.f);
   lock_guard g(eventLock);deaths.clear();killsPending=false;
  }
- if(cancel){battery.clear();if(aircraft.active||own.active||pending.p||strike.active)abortMission("save transition");}
+ if(cancel){terminal::session.drawPending524=false;terminal::session.stowAt524=0;battery.clear();if(aircraft.active||own.active||pending.p||strike.active||terminal::session.busy())abortMission("save transition");}
  if(resume){
   lock_guard guard(lifecycle.lock);
-  if(!lifecycle.reset){if(bus::channel.bindForms())bus::channel.clear();ready=true;registered=false;subscribeAt=0;announced=false;}
+  if(!lifecycle.reset){own.verifyUntil=0;if(bus::channel.bindForms())bus::channel.clear();ready=true;registered=false;subscribeAt=0;announced=false;}
  }
 }
 void revert(const Serial*){clearSession();}
 void load(const Serial* s){
- ready=false;U id,v,n;Save data{};
+ ready=false;U id,v,n;Save data{},gun{};standalone::State support{};
  while(s->next(&id,&v,&n)){
-  if(id==uid&&v==1&&n==sizeof data&&s->read(&data,n)==n){
-   break;
-  }
+  if(id==scoreRecord&&v==1&&n==sizeof support&&s->read(&support,n)!=n)support={};
+  if((id==uid||id==gunRecord)&&v==1&&n==sizeof data){Save tmp{};if(s->read(&tmp,n)==n)(id==uid?data:gun)=tmp;}
  }
- clearSession(data);
+ clearSession(data,gun,support);
  record("cosave charges=%d cooldown=%f",data.charges,data.cooldown);
 }
+#include "Wheel.h"
+#include "selectionRC2.h"
 void message(Message* m){
  if(!m)return;
- if(m->type==2||m->type==8||(m->type==10&&!m->data))clearSession();
+ #ifndef WFS_TEST
+ if(m->type==0)standalone::integrate();
+#endif
+ if(m->type==2||m->type==8||(m->type==10&&!m->data)){if(GetCurrentThreadId()==gameThread)terminal::fx3.drain(true);clearSession();}
  lock_guard guard(lifecycle.lock);
  if(m->type==3||m->type==8||(m->type==10&&m->data)){
   lifecycle.resume=true;record("02 resume queued message=%u",m->type);
@@ -291,6 +346,7 @@ bool blocked(P p,P c,P u){
   mem<U>(u,0x1e0)||mem<U>(u,0x1e4)||mem<U>(u,0x1f0)||mem<BYTE>(c,0x1aa)||mem<BYTE>(c,0x1ab)||
   ((mem<U>(p,0x130)>>17)&15)!=0;
 }
+bool confirmSupport4(double t);
 void beginObservation(P p,P c,Mode requested,double t){
  mode=requested;acquired=false;fixedMarker=false;
  bool preview=mode!=Mode::full;
@@ -299,9 +355,9 @@ void beginObservation(P p,P c,Mode requested,double t){
   int(mode),progress.charges,max(0.,progress.until-t),cfg.Enabled,cfg.BypassKillRequirement,cfg.BypassCooldown,cfg.UnlimitedSupport,!testMode);
  firstRay=firstUpdate=firstHud=true;
  step("BEFORE request eligibility");
- if(!preview&&!progress.available(t)){restore("eligibility changed");step("AFTER eligibility: no charge or cooldown, HUD only");noticeQueued=cfg.HUD&&cfg.Overlay;return;}
+ if(!preview&&!progress.available(t)&&!raven.direct&&!(gs.Enable&&gs.Menu&&cfg.HUD&&cfg.Overlay&&cfg.prisma)){restore("eligibility changed");step("AFTER eligibility: no charge or cooldown, HUD only");noticeQueued=cfg.HUD&&cfg.Overlay;return;}
  notify(preview?"Test mode available":"Support available");
- if(!testMode&&!explosion()){
+ if(!testMode&&!raven.direct&&!(gs.Enable&&gs.Menu&&cfg.HUD&&cfg.Overlay&&cfg.prisma)&&!explosion()){
   if(cfg.damage!=200){supportMessage("WFS · 피해량 설정에 필요한 WFS_Support.esp가 없습니다.");restore("missing effect");return;}
   record("05 EXPL 000AE812 unavailable; allow observation, check again at confirmation");
  }
@@ -323,14 +379,26 @@ void beginObservation(P p,P c,Mode requested,double t){
  audit.log("CAMERA_ASCENT_START");
  notify(own.cam?"Tactical mode activated - camera initialized":"Isolation test: no camera");
  sortie.reset();
- radio.clear();if(mode==Mode::full){
+ radio.clear();if(mode==Mode::cameraOnly&&terminal::session.accepted)radio.add(RadioStart);
+ if(mode==Mode::full){
   radio.add(RadioStart);
   sortie.menu=cfg.Overlay&&cfg.HUD;
+  if(!devTest&&gs.Enable&&(raven.direct||(!ticket::linked()&&!gs.Menu&&cfg.DefaultSupport==2))){
+   sortie.menu=true;sortie.choice=2;raven.direct=true;transition(Phase::Selecting);return;
+  }
+  if(recovery4::route>=0){sortie.menu=true;sortie.choice=recovery4::route;transition(Phase::Selecting,"core test");return;}
+  if(!ticket::linked()&&!devTest&&!gs.Menu&&progress.available(t)&&!raven.batteryDenied){
+   sortie.choice=cfg.DefaultSupport==1&&cfg.Air?1:0;sortie.menu=false;
+  }
+  if(ticket::linked()&&!devTest&&!sortie.menu){abortMission("WCB requires menu");return;}
+  if(!sortie.menu&&!devTest&&!progress.available(t)){restore("support unavailable");return;}
   if(devTest>=4){sortie.choice=1;sortie.menu=false;}
   if(sortie.menu){
    sortie.choice=cfg.Remember&&sortie.last>=0?sortie.last:cfg.DefaultSupport;
-   if(!cfg.Air)sortie.choice=0;
+   if((!cfg.Air&&sortie.choice==1)||(!gs.Enable&&sortie.choice==2))sortie.choice=0;
    transition(Phase::Selecting);
+  }else if(!devTest){
+   if(!confirmSupport4(t))return;
   }else radio.add(sortie.air()?Vertibird_Request:Request);
  }
  record("enter preview=%d xyz=%.2f %.2f %.2f",testMode,obs.anchor.x,obs.anchor.y,obs.anchor.z);
@@ -342,7 +410,38 @@ void targetFailure(const char* reason,int shell=0){
  record("reject %s firstLayer=%d fraction=%g",text,firstLayer,lastFraction);
  if(cfg.Enabled&&cfg.ShowNotifications)notify(text);
 }
+#include "gunship.h"
+bool confirmSupport4(double t){
+ auto& s=sortie;
+ recovery4::kind=s.choice;
+ record("[WFS_SUPPORT_INIT] request=%llu kind=%d menu=%d reservation=%llu",recovery4::id,s.choice,s.menu,ticket::token);
+   if(!devTest&&!ticket::has(s.choice)){
+    if(ticket::token)abortMission("WCB no longer available");
+    notify("WFS - Locked");return false;
+   }
+   if((ticket::token||recovery4::route>=0)&&((s.choice==2&&(!gs.Enable||raven.wait(t)))||
+      (s.choice!=2&&(!progress.available(t)||raven.batteryDenied||(s.choice==1&&!cfg.Air))))){
+    abortMission("WCB preflight failed before consumption");return false;
+   }
+   if(s.choice==2){
+    if(!gs.Enable||raven.wait(t)||!prisma.showing){hud.say(L"건십 대기 중 또는 Prisma UI 비활성");return false;}
+    if(!devTest&&!ticket::reserve(2)){abortMission("WFS unavailable");return false;}
+    gunship::rig={};if(!gunship::open(t))abortMission("RAVEN validation");
+    return false;
+   }
+   if(!progress.available(t)||raven.batteryDenied){hud.say(L"지원 횟수, 포대 또는 재사용 대기시간 확인");return false;}
+   if(s.air()&&(!cfg.Air||(s.menu&&!prisma.showing))){hud.say(L"편대는 Prisma UI 및 항공 지원 활성화 필요");radio.add(Support_Denied);}
+   else{
+    if(!devTest&&!ticket::reserve(s.choice)){abortMission("WFS unavailable");return false;}
+    s.last=s.choice;s.menu=false;if(phase!=Phase::Ascending)transition(Phase::Ascending);
+    if(!s.air()&&!testMode&&cfg.damage!=200&&!explosion()){abortMission("missing EXPL");return false;}
+    if(!s.air()&&(sessionId.load()%3==0))radio.add(Support_Request);else radio.add(s.air()?Vertibird_Request:Request);
+   }
+ return !s.menu;
+}
 void observe(P p,P c,double t){
+ rc::Scope cameraRC("camera_update");
+ if(raven.running()){gunship::update(p,c,t);return;}
  bool scanTap=cfg.scan&&keys.press(cfg.scanKey);
  bool click=keys.press(1),commit=keys.press(cfg.confirmKey)&&mode==Mode::full;
  bool cancel=keys.press(2),esc=keys.press(cfg.exitKey);
@@ -350,7 +449,7 @@ void observe(P p,P c,double t){
  if(view.active){
   if(esc){abortMission("cancel strike",true);return;}
   if(((cancel||esc)&&cfg.AllowEarlyExit)||t-view.start>=cfg.MaximumSpectatorTime){
-   restore("spectator early exit or maximum");return;
+   restore(cancel?"spectator right mouse":"spectator maximum");return;
   }
   if(view.returnAt&&cfg.AutoReturn&&t>=view.returnAt&&!view.returning&&radio.busyVoice()){
    if(!view.voiceHoldLimit)view.voiceHoldLimit=view.returnAt+9;
@@ -362,23 +461,24 @@ void observe(P p,P c,double t){
      sortie.returnPitch=own.pitch;sortie.returnYaw=remainderf(director.yaw,360*rad);
      sortie.returnZoom=director.written-director.baseline;
     }}
+   terminal::session.coverReturn(t,.4-(t-view.returnAt));
    if(t-view.returnAt>=.4){restore("last impact delay elapsed");releaseSessionData();return;}
   }
  }else if((cancel&&mode!=Mode::full)||esc||t-obs.begin>=cfg.Timeout){
   record("14 cancel right=%d exitKey=%d elapsed=%.2f timeout=%.2f",cancel,esc,t-obs.begin,cfg.Timeout);
-  abortMission("cancel/timeout",mode==Mode::full);notify("Observation ended");return;
+  abortMission(esc?"cancel exit key":cancel?"cancel right mouse":"target timeout",mode==Mode::full);notify("Observation ended");return;
  }
  if(cancel&&!view.active&&mode==Mode::full&&sortie.menu){abortMission("close menu",true);return;}
  if(cancel&&!view.active&&sortie.air()){
-  airTarget.reset();sortie.pin=false;sortie.menu=true;arrived=false;valid=false;transition(Phase::Selecting);cancel=false;
+  if(ticket::linked()){abortMission("WCB cancelled");return;}ticket::close();quick::commit=-1;airTarget.reset();sortie.pin=false;sortie.menu=true;arrived=false;valid=false;transition(Phase::Selecting);cancel=false;
  }
  if(cancel&&!view.active&&mode==Mode::full){
   draft.undo();click=commit=scanTap=false;
  }
  own.syncSpeed();
- if(own.timeFault){
+ if(own.timeFault||own.lostTimer){
   trigger.fault(t,"timer contention",true);
-  if(view.active)restore("timer contention");else abortMission("timer contention");
+  if(view.active)restore("timer contention",false);else abortMission("timer contention");
   return;
  }
  if((own.cam&&(c!=own.cam||mem<P>(c,0x28)!=own.freeState))||mem<P>(p,0xb8)!=own.cell||
@@ -387,7 +487,7 @@ void observe(P p,P c,double t){
    (void*)c,(void*)mem<P>(c,0x28),(void*)own.freeState,(void*)mem<P>(p,0xb8),(void*)own.cell,
    dist(mem<V>(p,0xd0),obs.anchor),mem<float>(base+0x2f4ba3c),own.ownsInput());
   trigger.fault(t,"state changed");
-  if(view.active)restore("view state changed");else abortMission("state changed");notify("Observation stopped: camera, player, input or time changed");return;
+  if(view.active)restore("view state changed",false);else abortMission("state changed");notify("Observation stopped: camera, player, input or time changed");return;
  }
  if(cfg.Diagnostics&&(!own.cam||!own.locked||!cfg.Raycast)&&t-obs.begin>=3){
   abortMission("isolation complete");return;
@@ -402,12 +502,27 @@ void observe(P p,P c,double t){
   if(delta)hud.next=0;
   s.choice=(s.choice+delta+int(registry().size()))%int(registry().size());
 
-  if(click||commit){
-   if(s.air()&&(!cfg.Air||!prisma.showing)){hud.say(L"편대는 Prisma UI 및 항공 지원 활성화 필요");radio.add(Support_Denied);}
-   else{
-    s.last=s.choice;s.menu=false;transition(Phase::Ascending);
-    if(!s.air()&&(sessionId.load()%3==0))radio.add(Support_Request);else radio.add(s.air()?Vertibird_Request:Request);
+  for(int i=0;i<3;++i)if(keys.press(49+i)){s.choice=i;commit=true;}
+  if(ticket::linked()&&!devTest&&!ticket::token){abortMission("No reservation");return;}
+  if(ticket::linked()&&ticket::token&&!devTest){
+   // The WCB reservation is authoritative even when the view needs another tick.
+   if(!ticket::valid()||ticket::kind>2||(quick::commit>=0&&U(quick::commit)!=ticket::kind)){
+    abortMission("WCB choice mismatch");return;
    }
+   quick::commit=int(ticket::kind);
+  }
+  if(recovery4::route>=0){
+   if(recovery4::route!=0&&!prisma.showing){if(t-obs.begin>2)abortMission("test Prisma timeout");return;}
+   s.choice=recovery4::route;commit=true;
+  }
+  if(quick::commit>=0&&ticket::token){
+   if(quick::commit!=0&&!prisma.showing){if(t-obs.begin>2)abortMission("quick menu timeout");return;}
+   s.choice=quick::commit;quick::commit=-1;commit=true;
+  }
+  if(raven.direct&&prisma.showing){s.choice=2;commit=true;raven.direct=false;}
+  if(raven.direct&&t-obs.begin>2){abortMission("Prisma timeout");return;}
+  if(click||commit){
+   if(!confirmSupport4(t))return;
   }
   click=scanTap=commit=false;m={};obs.good=t;
  }
@@ -578,6 +693,14 @@ void observe(P p,P c,double t){
    if(!safe(site,form,true)){targetFailure(rejection,i+1);return;}
    warn|=nearbyFriendly;
   }
+  if(!sortie.air()&&(!cfg.PlayerDamage||!cfg.FriendlyDamage)){
+   bool viable=false;
+   for(int j=0;j<approved.count;++j)if(safe(approved.slots[j].pos,form)){viable=true;break;}
+   if(!viable){
+    record("[WFS_TARGET] no safe center reason=%s stay=Targeting",rejection);
+    hud.say(L"아군 보호 구역 · 우클릭으로 표적 수정");targetFailure(rejection);return;
+   }
+  }
   nearbyFriendly=warn;
  }
  mark=approved.slots[0].pos;
@@ -592,11 +715,12 @@ void observe(P p,P c,double t){
   record("spectator enter speed=%g max=%.2f",mem<float>(base+0x2f4ba38),cfg.MaximumSpectatorTime);
  }else restore("confirmed");
  if(!view.active&&(own.cam||own.locked||own.slow)){abortMission("restore incomplete");targetFailure("A15 restore incomplete");return;}
- charged=!testMode&&!cfg.linked&&!(cfg.Enabled&&cfg.UnlimitedSupport)&&progress.charges>0;
+ charged=!ticket::linked()&&!testMode&&!cfg.linked&&!(cfg.Enabled&&cfg.UnlimitedSupport)&&progress.charges>0;
  if(!testMode){
   priorCooldown=progress.until;
   if(charged)--progress.charges;
-  if(cfg.linked||(cfg.Enabled&&cfg.BypassCooldown))progress.until=t+cfg.supportDelay;
+  if(standalone::local)progress.until=priorCooldown;
+  else if(standalone::external||cfg.linked||(cfg.Enabled&&cfg.BypassCooldown))progress.until=t+cfg.supportDelay;
   else progress.until=t+cfg.Cooldown;
  }
  strike.arm(approved.slots[0].pos,t,testMode);strike.incomingQueued=false;strike.plan=approved;draft={};
@@ -627,12 +751,20 @@ void observe(P p,P c,double t){
  else if(!sortie.air())radio.confirm(t);
  if(!sortie.air()&&!radio.has(Artillery_Fire))radio.add(Support_Accepted);
  notify(testMode?"Simulation confirmed":"Fire mission confirmed");
- record("12 confirmed %.2f %.2f %.2f remaining=%d",mark.x,mark.y,mark.z,progress.charges);
+ record("[WFS_TARGET] 12 confirmed %.2f %.2f %.2f remaining=%d",mark.x,mark.y,mark.z,progress.charges);
 }
 #include "strafe.h"
 void barrage(P p,double t){
+ rc::Scope barrageRC("barrage");
  P state=mem<P>(camera(),0x28);
- if(!state||mem<U>(state,0x20)==2||mem<P>(p,0xb8)!=own.cell||mem<P>(own.cell,0xc8)!=own.world){
+ P currentCell4=mem<P>(p,0xb8);
+ // A detached observer may walk across exterior cell seams during delivery.
+ if(!own.active&&!view.active&&!sortie.locked&&currentCell4!=own.cell&&accessible(currentCell4,0xd8)&&
+    exterior(currentCell4)&&mem<P>(currentCell4,0xc8)==own.world&&Grid{}.find(strike.center,own.world)){
+   record("[WFS_PROJECTILE] same-world exterior seam, loaded target retained");
+   own.cell=currentCell4;
+ }
+ if(!state||mem<U>(state,0x20)==2||currentCell4!=own.cell||!accessible(currentCell4,0xd8)||mem<P>(currentCell4,0xc8)!=own.world){
   record("13 abort state=%p id=%u currentCell=%p expectedCell=%p",(void*)state,state?mem<U>(state,0x20):999,(void*)mem<P>(p,0xb8),(void*)own.cell);
   const char* failure=!state?"F03 missing camera state":mem<U>(state,0x20)==2?"F04 special camera":
    mem<P>(p,0xb8)!=own.cell?"F05 player cell changed":"F06 world changed";
@@ -695,12 +827,14 @@ void barrage(P p,double t){
  rejection="";
  if(hit&&!strike.preview){
   excludedUntil=t+2;
+  if(!ticket::valid()){abortMission("stale WCB");return;}
   hit=fire(ground,own.world,explosion());
+  if(hit&&!ticket::begin()){abortMission("WCB commit failed");return;}
  }
  strike.warned=false;
  if(!hit)targetFailure(*rejection?rejection:rayReason,strike.index+1);
  if(!hit)record("13 rejected layer=%d ray=%s fraction=%.3f requested=%.1f,%.1f,%.1f",lastLayer,rayReason,lastFraction,v.x,v.y,v.z);
- record("13 shell %d test=%d accepted=%d xyz=%.2f %.2f %.2f",strike.index+1,strike.preview,hit,ground.x,ground.y,ground.z);
+ record("[WFS_PROJECTILE] 13 shell %d test=%d accepted=%d xyz=%.2f %.2f %.2f",strike.index+1,strike.preview,hit,ground.x,ground.y,ground.z);
  if(hit){view.lastImpact=now();cue(effects,Blast);}
  if(!strike.index){engineSound.clear();if(hit)radio.add(Artillery_Impact);}
  if(director.live)director.impact(t,ground,hit);
@@ -737,8 +871,25 @@ const char* contextError(P p,P c,P u){
  }
  return nullptr;
 }
+#include "Selector.h"
+struct Preview513 {
+ bool enabled{},releaseOnly524{},waiting524{};
+ bool local(bool press,bool remote,bool allow,bool occupied)const{
+  return enabled&&press&&!remote&&allow&&!occupied;
+ }
+} preview513;
+struct CameraNotice{
+ ~CameraNotice(){
+  static uint64_t shown{};
+  uint64_t current=(own.cam||own.active||view.active||raven.running())?ticket::token:0;
+  if(current!=shown&&ticket::api&&ticket::token)ticket::api(current?8:9,ticket::kind,ticket::token);
+  shown=current;
+ }
+};
 void tick(){
- double t=now();own.verifyReturn();audit.check(t);
+ if(manual510::enabled){manual510::monitor.run(now());return;}
+ CameraNotice notice;
+ double t=now();terminal::session.poll(t);own.verifyReturn();audit.check(t);
  if(ready)releaseAudit.poll(t);
  int test=cfg.DevTests&&ready&&foreground()?testEdge():0;
  if(test==7){battery.clear();record("TEST 07 emergency");abortMission("test 07");bus::channel.clear();trigger.blocked=false;return;}
@@ -749,27 +900,98 @@ void tick(){
   }
   aircraft.update(t);if(aircraft.active&&aircraft.started)rotors::monitor.update(t);if(aircraft.test)return;
  }
- bool idle=phase==Phase::Idle&&!own.active&&!strike.active&&!pending.p&&!own.cam&&!own.slow&&!own.locked;
+ int probe=terminal::probeKey();
+ bool idle=!terminal::session.busy()&&phase==Phase::Idle&&!own.active&&!strike.active&&!pending.p&&!own.cam&&!own.slow&&!own.locked;
  if(idle&&ready&&!battery.running()){
-  int key=cfg.RequestKey;mcm().refresh(t);
+  if(!dead&&!trigger.down&&!ticket::token&&size_t(terminal::prepRC1.step)<12+size(rc::assets)&&t>=terminal::prepRC1.due&&foreground()&&!terminal::menuBlocked())terminal::prepRC1.idle(t);
+  
+
+  int key=cfg.RequestKey,defaultBefore=cfg.DefaultSupport;
+  if(!standalone::pressed&&!ticket::token)mcm().refresh(t);
+  if(defaultBefore!=cfg.DefaultSupport)standalone::bank.selected=cfg.DefaultSupport;
   if(key!=cfg.RequestKey){trigger.armed=false;trigger.releaseSince=t;}
  }
- if(test&&idle&&!battery.running()&&!trigger.blocked&&cfg.Master){
+ if(test&&!ticket::linked()&&idle&&!battery.running()&&!trigger.blocked&&cfg.Master){
   record("TEST %02d requested",test);
   if(contextError(player(),camera(),ptr(0x30e8930)))return;
   if(test<=3){standaloneFlight(test,t);return;}
   devTest=test;
  }
- bool pressedH=held(cfg.RequestKey);
- bool request=trigger.sample(t,pressedH,idle&&ready&&(!pressedH||trigger.down||foreground()));
- if(request&&!test)devTest=0;
+ #ifndef WFS_TEST
+ standalone::update(t,idle&&!battery.running()&&!test&&!probe);
+#endif
+ bool remote=quick::queued;quick::queued=false;
+ if(idle&&battery.running()&&ticket::token&&ticket::valid())remote=true;
+ double inputStartRC=rc::enabled?now():0.;
+ bool pressedH=!standalone::external&&!ticket::linked()&&held(cfg.RequestKey);
+ bool edge=pressedH&&!trigger.down;
+ bool focused=!edge||foreground();
+ if(!remote&&idle&&!battery.running()&&ticket::token){ticket::close();quick::commit=-1;}
+ if(edge&&(!focused||!idle||!ready)&&t-trigger.lastReport>=1)
+  record("[INPUT] foreground=%d ready=%d idle=%d strike=%d pending=%d cleanup=%d terminal=%d",focused,int(ready.load()),idle,strike.active,pending.p!=0,own.locked||own.cam||own.slow,terminal::session.busy());
+ bool modelTest=probe!=0;
+ bool request=!ticket::linked()&&trigger.sample(t,pressedH,idle&&ready&&focused&&!modelTest);
+ // WCB owns both the hold and release. Standalone requests also start on release.
+ if(ticket::linked()||remote){
+  request=false;preview513.waiting524=false;
+ }else if(preview513.releaseOnly524){
+  if(!idle||!ready||dead||trigger.blocked||modelTest||held(cfg.exitKey)||
+     ((request||preview513.waiting524)&&!foreground()))preview513.waiting524=false;
+  else if(request)preview513.waiting524=true;
+  request=preview513.waiting524&&!pressedH;
+  if(request)preview513.waiting524=false;
+ }
+ bool previewH=preview513.local(request,remote,cfg.Master&&!dead&&!test,battery.running()||ticket::token);
+ if(rc::enabled){
+  if((edge&&idle&&focused&&!ticket::linked())||(remote&&!pressedH&&t>rc::until))rc::triggerRC(quick::commit);
+ 
+  if(edge||remote||request)rc::span("input",inputStartRC,now());
+
+ }
+ if(edge||remote)record("[WFS][ROUTE] key=%d localEdge=%d sampled=%d preview=%d remote=%d linked=%d mask=%u idle=%d focused=%d blocked=%d",cfg.RequestKey,edge,request,previewH,remote,ticket::linked(),U(ticket::flags&7),idle,foreground(),trigger.blocked);
+ if(previewH){request=false;modelTest=true;}
+ if(probe==6){
+  if(pending.p&&terminal::session.awaiting&&terminal::session.native)terminal::session.confirmed=true;
+  probe=0;
+ }
+ if(probe>0&&pending.p&&terminal::session.flow.test==probe&&terminal::session.native&&foreground()){
+  terminal::session.toggleOff=true;return;
+ }
+ if(idle&&!battery.running()&&recovery4::route>=0)recovery4::clear();
+ if(recovery4::scenario&&keys.pollKey(VK_F6)&&idle&&ready&&!ticket::linked()&&!battery.running()&&!trigger.blocked&&foreground()&&held(VK_CONTROL)&&held(VK_SHIFT)&&!held(cfg.exitKey)){
+  recovery4::route=array{0,0,1,2,0,2}[recovery4::scenario];
+  request=true;modelTest=false;previewH=false;probe=0;
+ }
+ if(ticket::linked())request=remote&&ticket::valid()&&idle&&ready&&!dead&&!trigger.blocked&&foreground();
+
+ int fast=gunship::directKey();
+ if(idle&&!battery.running()&&ready){
+  bool hot=!standalone::external&&!ticket::linked()&&gs.Enable&&fast&&fast!=cfg.RequestKey&&fast!=cfg.RecoveryKey&&fast!=cfg.exitKey&&keys.pollKey(fast)&&foreground();
+  if((remote||!modelTest)&&(request||hot)){raven.direct=hot||quick::commit==2||recovery4::route==2;if(hot)quick::commit=-1;raven.batteryDenied=false;request=true;}
+ }
+ if(request&&!test){
+  rc::Scope bridgeRC("wcb_status");devTest=0;ticket::refresh();record("WFS H bridge=%d flags=%llu",ticket::api!=nullptr,ticket::flags);
+  if(ticket::linked()&&(!(ticket::flags&7)||(raven.direct&&!ticket::has(2)))){
+   notify("WFS - No support ticket");raven.direct=false;return;
+  }
+ }
+ if(request&&recovery4::route<0&&!ticket::linked()&&!gs.Menu&&cfg.DefaultSupport==2&&gs.Enable)raven.direct=true;
+ if(request&&raven.direct&&raven.wait(t)){
+  hud.say(L"건십 재호출 대기 "+to_wstring(raven.wait(t))+L"초");request=false;raven.direct=false;
+ }
  if(test>=4&&idle&&devTest==test)request=true;
  if(!cfg.Master)request=false;
  if(!ready||!idle||!cfg.linked||dead||trigger.blocked){
-  if(dead)request=false;
+  if(dead||trigger.blocked)request=false;
   if(battery.running())battery.clear();
  }
- else if(battery.running()||(request&&progress.available(t)))request=battery.request(t,request);
+ else if(battery.running()||(request&&!raven.direct&&progress.available(t))){
+  bool checking=battery.running();request=battery.request(t,request);
+  if(ticket::linked()&&!request&&!battery.running()){ticket::close(true);quick::commit=-1;}
+  if(!ticket::linked()&&checking&&!request&&!battery.running()&&gs.Enable&&gs.Menu&&foreground()&&!held(cfg.exitKey)){
+   raven.batteryDenied=true;request=true;
+  }
+ }
  bool cameraPhase=phase==Phase::Selecting||phase==Phase::Ascending||phase==Phase::Targeting||phase==Phase::Spectating||phase==Phase::Returning;
  if(cameraPhase!=own.active||phase==Phase::TargetConfirmed||
     view.active!=(phase==Phase::Spectating||phase==Phase::Returning)||
@@ -787,7 +1009,19 @@ void tick(){
  }
  keys.check(t);
  if(keys.press(cfg.RecoveryKey)&&foreground()){
+  battery.clear();
   trigger.blocked=false;trigger.lastFailure=-10;trigger.armed=false;trigger.releaseSince=t;
+  if(idle&&held(VK_CONTROL)&&held(VK_SHIFT)){
+   bool ok=ready&&!dead&&!battery.running()&&!contextError(player(),camera(),ptr(0x30e8930))&&own.resetResidual();
+   notify(ok?"WFS timer reset applied":"WFS timer reset skipped");
+   return;
+  }
+  if(ready&&idle&&!dead){
+   terminal::PropChannel recovery507;
+   if(!Config::debugFlag("EquipmentFree","RenderProbe","true")&&recovery507.bind()&&recovery507.value(1)==-2&&recovery507.value(0)==0){
+    recovery507.value(0)=-1;record("[WFS][RESTORE] REQUESTED retry saved equipment lease");
+   }
+  }
   record("04 recovery vk=%d",cfg.RecoveryKey);abortMission("emergency");notify("Emergency restore requested");return;
  }
  if(!own.active&&(own.slow||own.cam||own.locked||keys.mouse)){
@@ -800,7 +1034,7 @@ void tick(){
   return;
  }
  if(!ready){
-  if(cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.PingKey)&&foreground())record("04 ping blocked ready=0; waiting for game load");
+  if(cfg.Enabled&&keys.pollKey(cfg.PingKey)&&foreground())record("04 ping blocked ready=0; waiting for game load");
   return;
  }
  if(!registered&&t>=subscribeAt){
@@ -810,24 +1044,55 @@ void tick(){
   abortMission("death");if(cfg.ResetOnDeath)progress={};
   lock_guard g(eventLock);deaths.clear();killsPending=false;return;
  }
+ if(probe)record("[INPUT] probe=%d idle=%d request=%d battery=%d focus=%d cancel=%d",probe,idle,request,battery.running(),foreground(),held(cfg.exitKey));
+ if((previewH||probe)&&idle&&!request&&!battery.running()&&foreground()&&!held(cfg.exitKey)){
+  P pp=player(),cc=camera(),uu=ptr(0x30e8930);
+  if(!snapshotOK(pp,cc,uu)||mem<U>(uu,0x1e0)||mem<U>(uu,0x1e4)||mem<U>(uu,0x1f0)||mem<BYTE>(cc,0x1aa)||mem<BYTE>(cc,0x1ab)||((mem<U>(pp,0x130)>>17)&15)||terminal::pipMenu()){
+   record("[PDA] test rejected: player/camera/menu");notify("PDA test unavailable: close menus");return;
+  }
+  ++sessionId;transition(Phase::Requesting,"PDA test");
+  pending={pp,cc,mem<P>(cc,0x28),mem<P>(pp,0xb8),probe==5?Mode::cameraOnly:Mode::full,sessionId.load()};
+  terminal::session.begin(pp,cc,t,probe);
+  if(previewH){
+   auto& local513=terminal::session;local513.localPreview513=true;
+   if(!local513.native||!local513.render.active||local513.act512.support){
+    abortMission("preview configuration changed");notify("WFS preview unavailable - check INI");return;
+   }
+   record("[WFS][ROUTE] local preview started; no reservation or camera");
+  }
+  return;
+ }
  if(progress.count)progress.expire(t);
  if(killsPending.load()){
+  stats41::Timed handleKills(stats41::Kills);
   lock_guard g(eventLock);
-  for(auto id:deaths)if(progress.kill(id,t)){
+  if(raven.combat()&&!deaths.empty()&&t-raven.lastShot<1.5)raven.confirmed=t+.4;
+  for(auto info:deaths){
+   if(standalone::external)continue;
+   bool fresh=standalone::local?progress.firstDeath(info.id,t):progress.kill(info.id,t);
+   if(!fresh)continue;
+   auto id=info.id;
+   if(standalone::local){
+    auto oldMask=standalone::bank.mask(t);
+    standalone::bank.award(info.head,info.legend,t);
+    if(standalone::bank.mask(t)&~oldMask)standalone::cue(t);
+    if(rc::enabled)record("[Standalone] kill=%08X head=%d legendary=%d points=%d",id,info.head,info.legend,standalone::bank.data.points);
+    continue;
+   }
    noticeQueued=cfg.HUD&&cfg.Overlay;record("kill %08X streak=%d charges=%d",id,progress.count,progress.charges);
   }
   deaths.clear();killsPending=false;
  }
 
- bool ping=cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.PingKey)&&!test,add=cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.ChargeKey);
- bool cameraTest=cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.PreviewKey),targetTest=cfg.Enabled&&cfg.Debug&&keys.pollKey(cfg.TargetKey);
+ bool ping=cfg.Enabled&&keys.pollKey(cfg.PingKey)&&!test,add=cfg.Enabled&&keys.pollKey(cfg.ChargeKey);
+ bool cameraTest=cfg.Enabled&&keys.pollKey(cfg.PreviewKey),targetTest=cfg.Enabled&&keys.pollKey(cfg.TargetKey);
  if(!idle||trigger.blocked||battery.running())cameraTest=targetTest=false;
  bool pressed=request||ping||add||cameraTest||targetTest;
  bool busy=own.active||strike.active;
  if(strike.active&&!own.active&&keys.press(cfg.exitKey)&&foreground()){abortMission("cancel after skip",true);return;}
  if(!pressed&&!busy&&!pending.p&&!noticeQueued&&radio.queue.empty()&&!radio.wave&&radio.caption.empty()&&t>hud.until&&
     (announced||t<statusAt)){if(hud.buffer)hud.hide();return;}
- TickLog batch;
+
  if(pressed)record("04 detected H=%d ping=%d camera=%d target=%d add=%d busy=%d charges=%d",request,ping,cameraTest,targetTest,add,busy,progress.charges);
  if(!foreground()){
   if(pressed||busy||pending.p)record("05 focus lost hwnd=%p",(void*)GetForegroundWindow());
@@ -838,7 +1103,7 @@ void tick(){
  if(!announced&&t>=statusAt){
   statusAt=t+1;
   if(accessible(p,0x100)&&mem<P>(p,0xf0)&&accessible(u,0x1f8)&&!mem<U>(u,0x1e0)&&!mem<U>(u,0x1e4)&&!mem<U>(u,0x1f0)){
-   announced=true;notify("Plugin initialized - WFS 3.5.2 Classic");
+   announced=true;notify("Plugin initialized - WFS 5.0.0 Standalone - Dedicated terminal");
   }
  }
  if(ping)notify("Hotkey detected");
@@ -848,15 +1113,25 @@ void tick(){
   if(accessible(u,0x1f8)&&!mem<U>(u,0x1e0)&&!mem<U>(u,0x1e4)&&!mem<U>(u,0x1f0))showBalance(t);
  }
  bool preview=cameraTest||targetTest;
- if(balanceOnly(request,preview,t))return;
+ if(!(gs.Enable&&(raven.direct||(gs.Menu&&cfg.HUD&&cfg.Overlay&&cfg.prisma)))&&balanceOnly(request,preview,t))return;
  if(!busy&&!pending.p&&!request&&!preview&&radio.queue.empty()&&!radio.wave&&radio.caption.empty()&&t>hud.until){hud.hide();return;}
  if((request||preview)&&busy)notify("Support already active");
  bool starting=!busy&&(request||preview||pending.p);
+ if(pending.p&&terminal::session.native){
+  auto& probeSession=terminal::session;
+  if(ticket::token&&!ticket::valid()){abortMission("WCB reservation lost");return;}
+  if(held(cfg.exitKey)){abortMission("PDA cancelled");return;}
+  auto result=probeSession.update(p,t);
+  if(result==terminal::Result::Wait)return;
+  if(result==terminal::Result::TestDone){abortMission("PDA test complete");return;}
+  if(probeSession.localPreview513||result!=terminal::Result::Enter||probeSession.flow.test){abortMission("PDA gate rejected");return;}
+ }
+ double availRC=rc::enabled&&starting?now():0.;
  if(const char* reason=contextError(p,c,u)){
   if(strike.active&&snapshotOK(p,c,u)&&mem<P>(p,0xb8)==own.cell&&exterior(own.cell)&&
      !((mem<U>(p,0x130)>>17)&15)&&mem<U>(u,0x1e0)){
    if(!pausedAt){pausedAt=t;stopSounds();radio.clear();}
-   if(view.active)restore("menu during spectator");
+   if(view.active)restore("menu during spectator",false);
    return; // Pause delivery while the pause menu is open.
   }
   record("05 blocked reason=%s p=%p c=%p u=%p",reason,(void*)p,(void*)c,(void*)u);
@@ -868,8 +1143,11 @@ void tick(){
   if(radio.approvalPending)radio.deadline+=elapsed;
  }
  if(starting){
+  rc::span("validation",availRC,now());
   if(!pending.p){
-   if(!idle||phase!=Phase::Idle||trigger.blocked)return;
+   if(!idle||phase!=Phase::Idle||trigger.blocked||terminal::pipMenu())return;
+   if(request&&ticket::linked()&&raven.direct&&quick::commit<0)quick::commit=2;
+   if(request&&quick::commit>=0&&!ticket::reserve(quick::commit)){abortMission("quick reserve failed");return;}
    ++sessionId;
    transition(Phase::Requesting,request?"H edge":"diagnostic edge");
    if(request)++trigger.accepted;
@@ -878,11 +1156,17 @@ void tick(){
    draft={};strike.plan={};strike.center={};strike.index=strike.hits=0;strike.warned=strike.preview=false;strike.next=0;
    radio.clear();hud.until=hud.next=0;
    pending={p,c,mem<P>(c,0x28),mem<P>(p,0xb8),cameraTest?Mode::cameraOnly:targetTest?Mode::targetOnly:Mode::full,sessionId.load()};
+   recovery4::start=t;recovery4::id=ticket::token;recovery4::kind=ticket::token?int(ticket::kind):recovery4::route;
+   record("[WFS_SESSION] request=%llu type=%d test=%d",recovery4::id,recovery4::kind,recovery4::scenario);
+   if(request&&standalone::opt.pda&&!devTest&&pending.mode==Mode::full&&(recovery4::route<0||recovery4::scenario>=4)){
+    record("[WFS_TERMINAL] begin");terminal::session.begin(p,c,t);
+   }
    trigger.report("queued",t,true);
    record("05 queued mode=%d state=%p cell=%p",int(pending.mode),(void*)pending.state,(void*)pending.cell);return;
   }
-  if(held(cfg.exitKey)){abortMission("cancel before camera");return;}
-  auto q=pending;pending={};
+  if(held(cfg.exitKey)){abortMission("cancel before camera/menu");return;}
+  auto q=pending;
+  if(terminal::session.id&&terminal::session.fieldPreview&&q.mode!=Mode::cameraOnly){abortMission("preview mode mismatch");return;}
   if(q.p!=p||q.c!=c||q.cell!=mem<P>(p,0xb8)||q.state!=mem<P>(c,0x28)){
    record("06 changed p=%p/%p c=%p/%p cell=%p/%p state=%p/%p",(void*)q.p,(void*)p,(void*)q.c,(void*)c,(void*)q.cell,(void*)mem<P>(p,0xb8),(void*)q.state,(void*)mem<P>(c,0x28));
    abortMission("pending context changed");notify("Player or camera changed - retry");return;
@@ -890,8 +1174,12 @@ void tick(){
   if(phase!=Phase::Requesting||q.id!=sessionId.load()||own.active){
    trigger.fault(t,"duplicate start",true);abortMission("stale start");return;
   }
+  if(terminal::session.id&&terminal::session.flow.test){abortMission("test camera interlock");return;}
+  pending={};
   record("06 executing mode=%d main=%lu",int(q.mode),gameThread);
-  beginObservation(p,c,q.mode,t);
+  rc::Scope camRC("camera_entry");beginObservation(p,c,q.mode,t);
+  if(own.active&&terminal::session.id==q.id)terminal::session.entered(now());
+  record("[WFS_CAMERA] active=%d state=%d session=%u",own.active,int(phase),q.id);
  }else if(own.active)observe(p,c,t);
  bool hadStrike=strike.active;
  if(own.active&&own.cam)radar.refresh(t,p,own.world);
@@ -903,7 +1191,7 @@ void tick(){
  // Submit the opening menu before the first WAV lookup and device open.
  const bool opening=firstHud&&own.active&&cfg.HUD&&sortie.menu;
  if(cfg.Voice&&!opening)radio.tick(t);
- if(cfg.HUD){
+ if(cfg.HUD&&!raven.running()){
   if(firstHud)step("BEFORE HUD");
   hud.paint(t,valid,mark,testMode);
   if(firstHud)step("AFTER HUD");
@@ -918,9 +1206,49 @@ int faultReport(EXCEPTION_POINTERS* ex){
   VirtualQuery((void*)ip,&m,sizeof m);
   record("FAULT code=%08lX ip=%p moduleBase=%p RVA=%llX badAddress=%p",r->ExceptionCode,r->ExceptionAddress,
     m.AllocationBase,ip-P(m.AllocationBase),r->NumberParameters>1?(void*)r->ExceptionInformation[1]:nullptr);
-  if(auto* batch=TickLog::current;batch&&batch->file)fflush(batch->file);
+
  }
  return EXCEPTION_CONTINUE_SEARCH;
+}
+// F4SE 0.7.9 PluginAPI.h Task v2, GameThreads.h ITaskDelegate.
+// Never schedule recursively or advance the WFS state machine from this callback.
+void enqueueVisibility518();
+struct WristQueue516 {
+ virtual ~WristQueue516()=default;
+ virtual void Run(){
+  if(GetCurrentThreadId()!=gameThread)return;
+  rc::gameFrame();terminal::session.queue516();
+ }
+};
+struct Tasks516 {
+ U version;void (*add)(WristQueue516*);void (*ui)(WristQueue516*);void (*permanent)(WristQueue516*);
+};
+bool wristQueue516{};
+// F4SE deletes one-shot delegates after processing its UI event queue.
+// This is a second inspection point, not a renderer hook. Never touch Ni objects
+// on another thread or hand a pointer to a subsequent session.
+Tasks516* visibilityTasks518{};
+std::atomic<bool> queued518{};
+struct UiSample518 final:WristQueue516 {
+ U token518{};
+ void Run()override{
+  queued518.store(false);
+  if(GetCurrentThreadId()!=gameThread||token518!=sessionId.load())return;
+  auto& call518=terminal::session;
+  if(call518.id==token518&&call518.active516&&call518.native&&!call518.inUpdate516&&
+     call518.mask517.pending&&call518.usable()&&call518.liveRoot()&&foreground()){
+   ++call518.ui521;call518.inUpdate516=true;
+   call518.transition518(now(),"UIEvent");
+   call518.inUpdate516=false;
+  }
+ }
+};
+void enqueueVisibility518(){
+ if(!visibilityTasks518||!visibilityTasks518->ui||!terminal::session.mask517.pending||
+    queued518.exchange(true))return;
+ auto* task518=new(std::nothrow) UiSample518;
+ if(!task518){queued518.store(false);return;}
+ task518->token518=sessionId.load();visibilityTasks518->ui(task518);
 }
 struct Frame{
  double last{},lastReport{};
@@ -929,43 +1257,113 @@ struct Frame{
   if(running||GetCurrentThreadId()!=gameThread)return;
   double t=now();
   if(t-last<.004)return;
-  last=t;running=true;
+  if(stats41::enabled&&last)stats41::series[stats41::FrameGap].push((t-last)*1000);
+  rc::sample(t,last);last=t;running=true;
   __try{
    applyLifecycle();
+   if(!ready&&own.verifyUntil)own.verifyReturn();
    if(radio.closing)radio.close();
-   for(auto ch:{&effects,&engineSound,&gunSound})if(ch->wave&&(ch->closing||(ch->header.dwFlags&WHDR_DONE)))ch->close();
-   if(!ready&&phase==Phase::Idle&&!own.active&&!own.locked&&!own.slow&&!own.cam&&!keys.mouse&&!pending.p&&!strike.active&&!battery.running()){
+   for(auto ch:{&gunship::track,&effects,&engineSound,&gunSound})if(ch->wave&&(ch->closing||(ch->header.dwFlags&WHDR_DONE)))ch->close();
+   if(!ready)standalone::hide();
+   if(!ready&&phase==Phase::Idle&&!own.active&&!own.locked&&!own.slow&&!own.cam&&!keys.mouse&&!pending.p&&!strike.active&&!battery.running()&&!terminal::session.busy()&&!terminal::sound.channel.wave){
     running=false;return;
    }
    if(cfg.Enabled&&cfg.VerboseLogging&&t>=lastReport){
-    record("06 heartbeat timer ready=%d active=%d pendingTask=%d F4SETasks=0",int(ready.load()),own.active,pending.p!=0);
+    record("06 heartbeat timer ready=%d active=%d pendingTask=%d F4SETasks=%d",int(ready.load()),own.active,pending.p!=0,wristQueue516);
     trigger.report("heartbeat",t,true);
     lastReport=t+15;
    }
+   if(terminal::opt.perf)gs.Profile=1;
+   stats41::window(t,raven.combat()?1:raven.running()?2:0);
+   double tickStart=stats41::enabled?now():0;
    tick();
+   if(rc::enabled&&t<=rc::until)rc::span("update",t,now());
+   if(tickStart)stats41::series[stats41::Tick].push((now()-tickStart)*1000);
    if(ready){
     auto snapshot=saveSnapshot.load();
-    if(progress.charges!=snapshot.charges||progress.until>t||snapshot.cooldown>0||strike.active)publishSave();
+    if(standalone::saveDue(t)||progress.charges!=snapshot.charges||progress.until>t||snapshot.cooldown>0||strike.active||raven.running()||gunSnapshot.load().cooldown>0)publishSave();
    }
-  }__except(faultReport(GetExceptionInformation())){}
+  }__except(faultReport(GetExceptionInformation())){standalone::recover();}
   running=false;
  }
 } frame;
 void CALLBACK fallback(HWND,UINT,UINT_PTR,DWORD){
  static bool seen=false;
  if(!seen){seen=true;record("06 main thread timer dispatch");}
- if(now()-frame.last>=.012)frame.pump();
+ // A long WM_TIMER handler must not consume the next timer message as
+ // another animation sample before the engine can run a game update.
+ static double completed521{};
+ double dispatch521=now();
+ if(!terminal::Session::dispatch521(dispatch521,frame.last,completed521))return;
+ frame.pump();
+ if(terminal::session.visual519&&terminal::session.active516){
+  enqueueVisibility518();
+  completed521=now();
+ }
 }
 extern "C" {
-__declspec(dllexport) constinit Metadata F4SEPlugin_Version{1,0x30502,"WastelandFireSupport","WFS"};
+// V3 handshake and on-demand submission. No polling by either HUD.
+__declspec(dllexport) uint64_t WFS_RequestV3(U op,U type,uint64_t id) noexcept{
+ if(manual510::enabled||!settings||!ready||GetCurrentThreadId()!=gameThread)return 0;
+ #ifndef WFS_TEST
+ if(!standalone::external&&(!standalone::submitting||op!=1))return 0;
+#endif
+ if(op==10){
+  // WCB 095 capability and availability probe. Never transfers input ownership.
+  U mask=cfg.Master&&cfg.Overlay&&cfg.HUD&&cfg.prisma?(1u|(cfg.Air?2u:0u)|(gs.Enable?4u:0u)):0;
+  P who=player(), cell=accessible(who,0x140)?mem<P>(who,0xb8):0;
+  bool inside=accessible(cell,0xd8)&&(mem<BYTE>(cell,0x40)&1);
+  bool busy=ticket::token||quick::queued||terminal::session.busy()||phase!=Phase::Idle||own.active||own.cam||own.slow||own.locked||strike.active||pending.p||battery.running()||raven.running();
+  return 0x9500000000000000ull|mask|(inside?8:0)|(busy?16:0)|(ticket::linked()?32:0)|
+     (uint64_t(clamp(int(ceil(progress.until-now())),0,65535))<<8)|(uint64_t(clamp(int(raven.wait(now())),0,65535))<<24);
+ }
+ if(op==0){
+  if(!id){ticket::close();ticket::handshake=false;ticket::flags=0;ticket::api=nullptr;return 0;}
+  if(!cfg.Master||!cfg.Overlay||!cfg.HUD||!cfg.prisma||(!ticket::linked()&&(phase!=Phase::Idle||terminal::session.busy()||own.cam||strike.active||pending.p)))return 0;
+  preview513.waiting524=false;
+  ticket::handshake=true;
+  ticket::refresh();
+  if(!ticket::linked()){ticket::handshake=false;return 0;}
+  record("[WCBIntegration] IntegrationVersion=3 ExternalInputMode=1");
+  return 128|(cfg.Master?(1u|(cfg.Air?2u:0u)|(gs.Enable?4u:0u)):0u);
+ }
+ if(op!=1||!ticket::linked()||!id||type>2){record("[RC1] WCB rejected op=%u linked=%d kind=%u token=%llu",op,ticket::linked(),type,id);return 0;}
+ rc::Scope reservationRC("wcb_reservation");
+ if(rc::enabled)record("[RC1] selection=%u token=%llu flags=%llu",type,id,ticket::flags);
+ if(ticket::token==id&&ticket::kind==type)return 1;
+ if(ticket::token||quick::queued||terminal::session.busy()||phase!=Phase::Idle||own.active||own.cam||own.slow||own.locked||strike.active||pending.p||battery.running()||raven.running()){
+  record("[WFS_REQUEST] Rejected busy request=%llu prior=%llu queued=%d terminal=%d phase=%d camera=%d locked=%d slow=%d delivery=%d pending=%d battery=%d gunship=%d",id,ticket::token,quick::queued,terminal::session.busy(),int(phase),own.cam!=0,own.locked,own.slow,strike.active,pending.p!=0,battery.running(),raven.running());return 2;
+ }
+ if(!cfg.Master||!cfg.Overlay||!cfg.HUD||!cfg.prisma||dead||trigger.blocked||!foreground()||(type==1&&!cfg.Air)||(type==2&&!gs.Enable)){
+  record("[WFS_REQUEST] Rejected disabled/dead=%d blocked=%d foreground=%d",int(dead.load()),trigger.blocked,foreground());return 3;
+ }
+ auto p=player();if(auto reason=contextError(p,camera(),ptr(0x30e8930))){record("[WFS_REQUEST] Rejected %s",reason);return 4;}
+ int cd=standalone::local?standalone::bank.wait(type,now()):type==2?raven.wait(now()):int(ceil(progress.until-now()));
+ if(cd>0){record("[WFS_REQUEST] Rejected id=%llu type=%u cooldown=%d",id,type,cd);return 256+min(cd,65535);}
+ ticket::refresh();
+ if(!ticket::linked()||!ticket::has(type)||!ticket::api(6,type,id)){record("[WFS_REQUEST] Rejected reservation flags=%llu",ticket::flags);return 0;}
+ ticket::kind=type;ticket::token=id;ticket::started=false;
+ quick::commit=int(type);quick::queued=true;
+ record("[WFS_INTEGRATION] Accepted type=%u request=%llu",type,id);
+ record("[WFS_REQUEST] WFS RequestV3 accepted kind=%u id=%llu",type,id);
+ return 1;
+}
+__declspec(dllexport) constinit Metadata F4SEPlugin_Version{1,0x05000000,"WastelandFireSupport","WFS"};
 __declspec(dllexport) bool F4SEPlugin_Load(const API* a){
  if(!a)return false;
  wchar_t docs[MAX_PATH]{};
  if(FAILED(SHGetFolderPathW(nullptr,CSIDL_PERSONAL,nullptr,0,docs))||wcslen(docs)>MAX_PATH-64)return false;
  swprintf_s(logPath,L"%ls\\My Games\\Fallout4\\F4SE\\WastelandFireSupport.log",docs);
- record("01 WFS 3.5.2 Classic runtime=%08X expected=%08X editor=%u f4se=%08X",a->runtime,runtime,a->editor,a->se);
+ record("01 WFS 5.0.0 Standalone Tactical Terminal runtime=%08X expected=%08X editor=%u f4se=%08X",a->runtime,runtime,a->editor,a->se);
  if(a->editor||a->runtime!=runtime||!a->query||!a->handle){record("01 unsupported runtime or incomplete F4SE interface");return false;}
  static Config conf;settings=&conf;
+ recovery4::scenario=int(GetPrivateProfileIntA("Core","Test",0,".\\Data\\F4SE\\Plugins\\WFS_RC4.ini"));
+ if(recovery4::scenario<1||recovery4::scenario>5)recovery4::scenario=0;
+ rc::enabled=terminal::opt.perf;
+ record("[RC1] diagnostics=%d",rc::enabled);
+ preview513.releaseOnly524=Config::debugFlag("HoldOnH","RenderProbe","false");
+ preview513.enabled=preview513.releaseOnly524&&!Config::debugFlag("EnableSupport","RenderProbe","false");
+ record("[WFS][ROUTE] independentPreview=%d",preview513.enabled);
  if(!bind("Data/F4SE/Plugins/version-1-11-240-0.bin")){record("database mismatch");return false;}
  static UINT_PTR timer{};if(timer)return true;
 #ifndef WFS_TEST
@@ -980,9 +1378,20 @@ __declspec(dllexport) bool F4SEPlugin_Load(const API* a){
  U h=a->handle();if(!msg->listen(h,"F4SE",message)){KillTimer(nullptr,timer);timer=0;record("02 listener rejected handle=%u",h);return false;}
  s->id(h,uid);s->revert(h,revert);s->save(h,save);s->load(h,load);
  gameThread=GetCurrentThreadId();
- record("02 WFS 3.5.2 Classic runtime=%08X f4se=%08X base=%p diag=%d camera=%d time=%d input=%d voice=%d hud=%d mouse=%d ray=%d",a->runtime,a->se,(void*)base,cfg.Diagnostics,cfg.Camera,cfg.TimeScale,cfg.InputBlock,cfg.Voice,cfg.HUD,cfg.Mouse,cfg.Raycast);
+#ifndef WFS_TEST
+ auto* tasks516=static_cast<Tasks516*>(a->query(5));
+ if(tasks516&&tasks516->version>=2&&tasks516->permanent){
+  static WristQueue516 wrist516;
+  tasks516->permanent(&wrist516);wristQueue516=true;visibilityTasks518=tasks516;
+ }
+#endif
+ record("[WFS][WRIST] F4SE queue registered=%d",wristQueue516);
+ record("[WFS][MANUAL] active=%d grant=%d compare=%d",manual510::enabled,manual510::grant,manual510::compare);
+ record("[WFS][INPUT] Ctrl tests VK=%d,%d,%d,%d,%d confirm=%d recovery=%d",terminal::opt.testKeys[0],terminal::opt.testKeys[1],terminal::opt.testKeys[2],terminal::opt.testKeys[3],terminal::opt.testKeys[4],terminal::opt.testKeys[5],cfg.RecoveryKey);
+ record("[WFS][TERMINAL] dedicated=%d debug=%d timeControl=%d",terminal::opt.dedicated,terminal::opt.tests,cfg.TimeScale);
+ record("02 WFS 5.0.0 Standalone Tactical Terminal runtime=%08X f4se=%08X base=%p diag=%d camera=%d time=%d input=%d voice=%d hud=%d mouse=%d ray=%d",a->runtime,a->se,(void*)base,cfg.Diagnostics,cfg.Camera,cfg.TimeScale,cfg.InputBlock,cfg.Voice,cfg.HUD,cfg.Mouse,cfg.Raycast);
 
- record("03 input polling registered permanent=0 timer=%llu error=%lu H=%d ping=%d camera=%d target=%d add=%d recovery=%d debug=%d dry=%d",timer,timer?0:GetLastError(),cfg.RequestKey,cfg.PingKey,cfg.PreviewKey,cfg.TargetKey,cfg.ChargeKey,cfg.RecoveryKey,cfg.Enabled,cfg.DryRun);
+ record("03 input polling registered wristTask=%d timer=%llu error=%lu H=%d ping=%d camera=%d target=%d add=%d recovery=%d debug=%d dry=%d",wristQueue516,timer,timer?0:GetLastError(),cfg.RequestKey,cfg.PingKey,cfg.PreviewKey,cfg.TargetKey,cfg.ChargeKey,cfg.RecoveryKey,cfg.Enabled,cfg.DryRun);
  return true;
 }
 }

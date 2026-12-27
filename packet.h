@@ -12,9 +12,15 @@ void cinematicPacket(string& data,double t,Put put,Project project){
  put(d.flash?int((t-d.flash)*1000):99999);project(d.flashAt);put(cfg.Flash);put(int(cfg.BlastScale*100));
  put(cfg.Telemetry);put(int(obs.eye.x));put(int(obs.eye.y));put(int(obs.eye.z));
  if(a.menu){
-  for(auto& item:registry()){
+  int i=0;for(auto& item:registry()){
    data+='|';data+=item.icon;data+=';';data+=item.title;
    data+=';';data+=item.english;data+=';';data+=item.help;
+   data+=';';
+   if(!ticket::has(i))data+="WFS LOCKED";
+   else if(i==2)data+=!gs.Enable?"비활성":raven.wait(t)?to_string(raven.wait(t))+"초 대기":"";
+   else if(raven.batteryDenied)data+="포대 확인 필요";
+   else if(!progress.available(t))data+=progress.until>t?to_string(int(ceil(progress.until-t)))+"초 대기":"횟수 부족";
+   ++i;
   }
   return;
  }

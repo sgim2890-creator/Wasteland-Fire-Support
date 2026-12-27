@@ -17,6 +17,7 @@ def records(k,*pairs):
 rocketFields=['RocketCmd','RocketX','RocketY','RocketZ','RocketSize','RocketReady','RocketBeat','RocketVM']
 rocketProps=[('Missile','Form',0x1000806)]+[(n,'GlobalVariable',0x1000810+len(fields)+i) for i,n in enumerate(rocketFields)]
 fields+=rocketFields
+exec(Path('raven_records.py').read_text('utf-8-sig'))
 rocketVM=pack('HHH',6,2,1)+s('WFSRocket')+bytes([0])+h(len(rocketProps))
 for name,_,form in rocketProps:rocketVM+=s(name)+pack('BBHHI',1,1,0,65535,form)
 rocketBase=ed('WFS302_Missile')+sub('OBND',pack('6h',-5,0,-5,5,34,5))+sub('MODL',b'Effects\\Rocket01Projectile.nif\0')
@@ -26,11 +27,11 @@ glob=[(0x1000800,ed('WFS030_BatterySignal')+sub('FLTV',pack('f',0.)))]
 for i,name in enumerate(fields):glob.append((0x1000810+i,ed(prefix+name)+sub('FLTV',pack('f',0.))))
 base=ed('WFS301_Airframe')+sub('OBND',pack('6h',-850,-870,0,850,870,860))+sub('MODL',model)
 world=ed('WFS301_Controller')+sub('VMAD',worldvm)+sub('DNAM',pack('HBBII',0x11,25,0,0,0))+sub('NEXT',b'')+sub('ANAM',u(0))
-header=header.replace(pack('fII',1.,7,0x804),pack('fII',1.,14+len(fields),0x810+len(fields)))
+header=header.replace(pack('fII',1.,7,0x804),pack('fII',1.,27+len(fields),0x909))
 animated=ed('WFS303_Rotors')+sub('OBND',pack('6h',-850,-870,0,850,870,860))+sub('MODL',b'WastelandFireSupport\\Flight304.nif\0')
-esp=rec('TES4',0,header,0x200)+records('GLOB',*glob)+records('ACTI',(0x1000804,base),(0x1000806,rocketBase),(0x1000809,animated))+records('EXPL',(0x1000802,effect),(0x1000803,gun),(0x1000808,spark))+records('QUST',(0x1000801,quest),(0x1000805,world),(0x1000807,rocketQuest))
+esp=rec('TES4',0,header,0x200)+records('GLOB',*glob)+records('ACTI',(0x1000804,base),(0x1000806,rocketBase),(0x1000809,animated))+records('EXPL',(0x1000802,effect),(0x1000803,gun),(0x1000808,spark),(0x100080a,cannon))+lenses+records('QUST',(0x1000801,quest),(0x1000805,world),(0x1000807,rocketQuest),(0x100080b,rquest))
 Path('WFS_Support.esp').write_bytes(esp)
-Path('WFS_Support.seq').write_bytes(u(0x1000801)+u(0x1000805)+u(0x1000807))
+Path('WFS_Support.seq').write_bytes(u(0x1000801)+u(0x1000805)+u(0x1000807)+u(0x100080b))
 Path('channel_ids.h').write_text('#pragma once\nnamespace bus {\nenum Index { '+', '.join(fields)+', Size };\nconstexpr const char* names[]={'+','.join('"'+prefix+x+'"' for x in fields)+'};\n}\n')
 pool=[]
 idx(script);idx('')
@@ -119,3 +120,4 @@ Path(script+'.pex').write_bytes(pex)
 print('WFS world quest',len(fields),'globals',len(esp),'ESP bytes',len(pex),'PEX bytes')
 
 exec(Path('rocket_quest.py').read_text('utf8'))
+exec(Path('raven_quest.py').read_text('utf-8-sig'))

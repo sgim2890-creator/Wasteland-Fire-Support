@@ -11,6 +11,7 @@ void fly(P,double t){
  sortie.entered=true;
  if(devTest!=4&&x>=-cfg.Velocity*1.1f&&!sortie.spun){sortie.spun=true;cue(gunSound,Spin);}
  if(x>=0&&!strike.index){
+  if(!strike.preview&&aircraft.active&&aircraft.started&&!ticket::begin()){abortMission("WFS expired");return;}
   strike.index=1;record("GUN attacking");
  }
  if(x>=0&&!sortie.finished){
@@ -37,7 +38,7 @@ void fly(P,double t){
  bool waiting=gunAudit.process(t);
  if(x>=r.length+cfg.Egress&&!waiting){
   if(!strike.preview&&!gunAudit.damaged)hud.say(L"기총 피해 미확인 · 로그 확인");
-  record("CANNON projected=%d visual EXPL created=%d",sortie.cannon.total,sortie.cannon.created);
+  record("[WFS_STRAFING] CANNON projected=%d visual EXPL created=%d",sortie.cannon.total,sortie.cannon.created);
   gunAudit.finish("completed");
   aircraft.stop("sortie end");strike.active=charged=false;engineSound.clear();sortie.group.clear();
   view.returnAt=t+.45;if(devTest!=4)radio.add(Vertibird_Returning);

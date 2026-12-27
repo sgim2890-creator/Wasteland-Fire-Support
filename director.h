@@ -48,7 +48,7 @@ struct Director{
   if(!fovOwned||!own.cam||camera()!=own.cam||!accessible(own.cam+0x168,4,true))return;
   auto& value=mem<float>(own.cam,0x168);
   if(value!=written){fovOwned=false;return;}
-  value=written=clamp(baseline+delta,30.f,145.f);
+  value=written=clamp(baseline+delta,raven.running()?3.f:30.f,145.f);
  }
  void stop(){
   zoom(0);if(slow)own.restoreSpeed();
@@ -96,7 +96,7 @@ struct Director{
    look(eye,shell+V{-.3f,1.6f,-2}*u);
    zoom(-cfg.Zoom*.45f*ease(f*3));
    if(cfg.ImpactSlowMs&&remaining<=cfg.ImpactSlowMs*.001&&own.timed&&!own.slow&&
-      Ownership::matches(mem<float>(base+0x2f4ba3c),own.old)){
+      own.atBaseline()){
     own.owned=own.old*.28f;own.slow=slow=true;own.writeSpeed(own.owned);
    }
   }else if(cfg.Overview){
@@ -117,3 +117,4 @@ void cue(Radio& channel,Clip id,float gain=1){
  channel.clear();if(!channel.wave)channel.play(id,gain);
 }
 void stopSounds(){effects.clear();engineSound.clear();gunSound.clear();}
+

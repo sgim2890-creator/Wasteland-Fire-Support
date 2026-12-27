@@ -1,5 +1,8 @@
-#pragma once
+﻿#pragma once
 #include "core.h"
+#include <deque>
+#include <vector>
+#include "raven.h"
 #include <shlobj.h>
 #include <io.h>
 #include <atomic>
@@ -7,35 +10,8 @@ std::atomic<U> sessionId{};
 thread_local bool traceCalls=false;
 DWORD gameThread{};
 wchar_t logPath[MAX_PATH]{};
-// One lazy file open per normal game tick. Outside the tick and in diagnostic
-// mode each line is still closed immediately for crash analysis.
-struct TickLog{
- inline static thread_local TickLog* current{};
- TickLog* previous=current;
- FILE* file{};
- bool attempted{};
- TickLog(){current=cfg.Diagnostics||cfg.VerboseLogging?nullptr:this;}
- ~TickLog(){current=previous;if(file)fclose(file);}
- FILE* stream(){
-  if(!attempted){attempted=true;_wfopen_s(&file,logPath,L"ab");}
-  return file;
- }
-};
-void record(const char* fmt,...){
- if(!*logPath)return;
- auto* batch=TickLog::current;
- FILE* fp{};
- if(batch)fp=batch->stream();
- else _wfopen_s(&fp,logPath,L"ab");
- if(fp){
-  SYSTEMTIME ts{};GetLocalTime(&ts);
-  fprintf(fp,"%02u:%02u:%02u.%03u tid=%lu %.3f session=%u ",ts.wHour,ts.wMinute,ts.wSecond,ts.wMilliseconds,GetCurrentThreadId(),now(),sessionId.load());
-  va_list a;va_start(a,fmt);vfprintf(fp,fmt,a);va_end(a);
-  fputs("\r\n",fp);
-  if(!batch)fclose(fp);
-  else if(traceCalls)fflush(fp);
- }
-}
+#include "perfRC.h"
+#include "metrics.h"
 template<class T>T& mem(P a,P n=0){return *reinterpret_cast<T*>(a+n);}
 P base{};
 #ifdef WFS_TEST
@@ -83,7 +59,7 @@ bool cameraOK(P c){return accessible(c,0x1b0)&&cameraFieldsOK(c);}
 P ptr(P r){return mem<P>(base+r);}
 bool bind(const char* path){
  struct Addr{P id,rva;};
- Addr ids[]={{2201138,0x513db0},{2200740,0x4f4640},{1305073,0x2685e80},{4799306,0x31f0b80},{2268250,0x1668e20},{2268251,0x1668f20},{2248280,0x10223d0},{2222440,0xa37270},{4796065,0x30e6e58},{2698073,0x32dd370},{4796314,0x30e8930},{4796135,0x30e7100},
+ Addr ids[]={{2267897,0x1659400},{2267903,0x16596d0},{2284747,0x1a80320},{2270101,0x16c8570},{2268666,0x167c1e0},{2219437,0x9893f0},{2201138,0x513db0},{2200740,0x4f4640},{1305073,0x2685e80},{4799306,0x31f0b80},{2268250,0x1668e20},{2268251,0x1668f20},{2248280,0x10223d0},{2222440,0xa37270},{4796065,0x30e6e58},{2698073,0x32dd370},{4796314,0x30e8930},{4796135,0x30e7100},
  {2698044,0x32dd158},{2703179,0x339f420},{2666307,0x2f4ba38},{2666308,0x2f4ba3c},
  {2267970,0x165bae0},{2248368,0x1027920},{2214742,0x827dd0},{2230668,0xcbbb40},
  {2228517,0xc1e820},{2236622,0xe23850},{2200263,0x4cab60},{2277770,0x1878c50},
@@ -121,7 +97,20 @@ struct ReadRegions{
      (m.Protect&(PAGE_GUARD|PAGE_NOACCESS))||!(m.Protect&0xee))return false;
   Span r{P(m.BaseAddress),P(m.BaseAddress)+m.RegionSize};
   recent[cursor++%recent.size()]=r;
-  return a+bytes<=r.end;
+  if(a+bytes<=r.end)return true;
+  // A single readable reference can straddle a copy-on-write boundary.
+  // Check every contiguous range before publishing the combined span.
+  P end=r.end;
+  while(end<a+bytes){
+   MEMORY_BASIC_INFORMATION more{};
+   if(!VirtualQuery((void*)end,&more,sizeof more)||more.State!=MEM_COMMIT||
+      more.AllocationBase!=m.AllocationBase||P(more.BaseAddress)!=end||
+      (more.Protect&(PAGE_GUARD|PAGE_NOACCESS))||!(more.Protect&0xee)||
+      !more.RegionSize||end>UINTPTR_MAX-more.RegionSize)return false;
+   end+=more.RegionSize;
+  }
+  recent[cursor++%recent.size()]={r.first,end};
+  return true;
  }
 };
 struct Grid{
@@ -171,6 +160,7 @@ bool solidLayer(int layer){
 }
 int firstLayer=-1;
 bool trace(V from,P world,V& out,V dir={0,0,-1}){
+ stats41::Timed timedRay(stats41::Ray);if(stats41::enabled)++stats41::rays;
  firstLayer=lastLayer=-1;lastFraction=0;
  if(!finiteVec(from))return miss("R01 invalid origin");
  if(!world)return miss("R02 missing world");
@@ -194,6 +184,7 @@ bool trace(V from,P world,V& out,V dir={0,0,-1}){
   float length=i?max(depth,65536.f):depth;
   V end{from.x+dir.x*length,from.y+dir.y*length,from.z+dir.z*length};
   if(!finiteVec(end))return miss("R06 invalid endpoint");
+  if(stats41::enabled)++stats41::picks;
   Pick q;
   call<void>(0xe23850,q.data,&from,&end);
   mem<U>(P(q.data),12)=filters[i<3?i:1];
@@ -268,19 +259,20 @@ P explosion(bool gun=false,bool visual=false){
 bool nearbyFriendly{};
 const char* rejection="";
 bool deny(const char* reason){rejection=reason;return false;}
-bool safe(V target,P form,bool approval=false,bool gun=false){
+bool safe(V target,P form,bool approval=false,bool gun=false,bool gsRound=false){
+ stats41::Timed timedSafe(stats41::Protection);
  rejection="";
  if(approval)nearbyFriendly=false;
  if(!finiteVec(target))return deny("S01 invalid target");
  if(!form)return deny("S02 missing explosion");
  float radius=mem<float>(form,0x128);
  if(!(radius>0&&radius<20000)){record("13 EXPL invalid radius=%g",radius);return deny("S03 invalid blast radius");}
- radius+=(gun?cfg.GunMargin:cfg.SafetyMargin)*cfg.UnitsPerMeter;
+ radius+=gsRound?gs.Margin*.1f*cfg.UnitsPerMeter:(gun?cfg.GunMargin:cfg.SafetyMargin)*cfg.UnitsPerMeter;
  P p=player();
- if(!approval&&!cfg.PlayerDamage&&dist(target,mem<V>(p,0xd0))<=radius){
-  record("12/13 player distance=%.1f exclusion=%.1f",dist(target,mem<V>(p,0xd0)),radius);return deny("S04 PlayerDamage=0");
+ if(!approval&&(gsRound?gs.Self:!cfg.PlayerDamage)&&dist(target,mem<V>(p,0xd0))<=radius){
+  if(!gsRound||gs.Debug)record("12/13 player distance=%.1f exclusion=%.1f",dist(target,mem<V>(p,0xd0)),radius);return deny("S04 PlayerDamage=0");
  }
- if(!approval&&cfg.FriendlyDamage)return true;
+ if(!approval&&(gsRound?!gs.Friends:cfg.FriendlyDamage))return true;
  bool warnOnly=approval;
  if(warnOnly&&!cfg.WarnFriendlyNearby)return true;
  float warningRadius=radius+(approval?cfg.Radius*cfg.UnitsPerMeter:0);
@@ -299,12 +291,16 @@ bool safe(V target,P form,bool approval=false,bool gun=false){
   }
   for(U j=0;j<refs.size;j++){
    P a=refs.data[j];
+   if(a!=p&&grid.regions.has(a,0x1b)&&mem<BYTE>(a,0x1a)==0x41&&grid.regions.has(a,0x2d4)){
+    U life=(mem<U>(a,0x130)>>17)&15;
+    if(life==1||life==2||(gsRound&&life==5))continue;
+   }
    if(a!=p&&grid.regions.has(a,0x1b)&&mem<BYTE>(a,0x1a)==0x41&&grid.regions.has(a,0x2d4)&&dist(target,mem<V>(a,0xd0))<=warningRadius&&!hostile(a,p)){
     bool companion=(mem<U>(a,0x2d0)&(1u<<26))!=0;
     if(approval){
      nearbyFriendly=true;return true;
     }
-    record("12/13 friendly=%08X distance=%.1f exclusion=%.1f",mem<U>(a,0x14),dist(target,mem<V>(a,0xd0)),radius);return deny(companion?"S06 companion FriendlyDamage=0":"S07 nonhostile FriendlyDamage=0");
+    if(!gsRound||gs.Debug)record("12/13 friendly=%08X distance=%.1f exclusion=%.1f",mem<U>(a,0x14),dist(target,mem<V>(a,0xd0)),radius);return deny(companion?"S06 companion FriendlyDamage=0":"S07 nonhostile FriendlyDamage=0");
    }
   }
  }
@@ -320,21 +316,22 @@ struct alignas(16) ExplosionSpawn{
 };
 static_assert(offsetof(ExplosionSpawn,attacker)==0x10&&offsetof(ExplosionSpawn,position)==0x40&&
  offsetof(ExplosionSpawn,rotation)==0x50&&offsetof(ExplosionSpawn,scale)==0x80&&sizeof(ExplosionSpawn)==0x90);
-bool fire(V v,P world,P form,bool gun=false){
+bool fire(V v,P world,P form,bool gun=false,bool gsRound=false){
  if(!form)return deny("F01 missing EXPL 000AE812");
  P actor=player(),tes=ptr(0x32dd158);
  if(!accessible(actor,0x140)||mem<U>(actor,0x14)!=0x14||mem<BYTE>(actor,0x1a)!=0x41)
   return deny("F08 player unavailable");
- if(!safe(v,form,false,gun))return false;
+ if(!safe(v,form,false,gun,gsRound))return false;
  P cell=Grid{}.find(v,world);
  if(!cell||!tes||!call<bool>(0x2cfd20,tes,cell,false))return deny("F09 unavailable impact cell");
  ExplosionSpawn data;
- data.form=form;data.cell=cell;data.attacker=actor;
+ data.form=form;data.cell=cell;data.attacker=gsRound&&!gs.Credit?0:actor;
  data.position=v;data.position.z+=12;
- P blast=call<P>(0xe25970,&data);
+ P blast{};{ticket::Impact origin(gsRound?2u:gun?1u:0u);stats41::Timed explosionCost(stats41::Impact);blast=call<P>(0xe25970,&data);}
+ if(!gsRound&&!gun)record("[WFS_EXPLOSION] form=%08X xyz=%.1f,%.1f,%.1f nativeRef=%p damage=UNKNOWN",mem<U>(form,0x14),v.x,v.y,v.z,(void*)blast);
  if(!blast)return deny("F02 explosion creation failed");
  // Borrowed engine reference. Do not assign a second cause or award XP here.
- if(cfg.Enabled&&accessible(blast,0x5a8))
+ if((gsRound?gs.Debug:cfg.Enabled)&&accessible(blast,0x5a8))
   record("13 native EXPL player=00000014 attackerHandle=%08X cause=%d",mem<U>(blast,0x590),mem<P>(blast,0x5a0)!=0);
  return true;
 }
@@ -349,16 +346,50 @@ struct Ownership{
  bool shifted(float value)const{
   return entryGain!=1&&matches(value,owned/entryGain);
  }
+ // A real-time Raven session releases the targeting slowdown but still
+ // owns its delayed camera conversion until the original camera returns.
+ bool touchedTimer{},lostTimer{};
+ float entryTarget{};
+ bool atBaseline()const{
+  return !lostTimer&&isfinite(old)&&old==entryTarget&&
+   matches(mem<float>(base+0x2f4ba38),old)&&matches(mem<float>(base+0x2f4ba3c),entryTarget);
+ }
+ void reportTime(const char* where)const{
+  record("08 %s baseline=%.9g/%.9g measured=%.9g/%.9g owned=%.9g gain=%.9g/%.9g slow=%d touched=%d external=%d",
+   where,old,entryTarget,mem<float>(base+0x2f4ba38),mem<float>(base+0x2f4ba3c),owned,gain,entryGain,slow,touchedTimer,lostTimer);
+ }
+ void yieldTime(){
+  lostTimer=true;timed=slow=touchedTimer=false;verifyUntil=0;
+  reportTime("external timer preserved");
+ }
+ bool converted(float value,float source)const{
+  return !matches(entryGain,1.f)&&matches(value,source*entryGain);
+ }
  void verifyReturn(){
   if(!verifyUntil||active||cam)return;
-  if(now()>verifyUntil){verifyUntil=0;return;}
-  float cur=mem<float>(base+0x2f4ba38),goal=mem<float>(base+0x2f4ba3c);
-  // A delayed camera multiplier may be reapplied after leaving free camera.
-  if(cur==goal&&!matches(cur,old)&&(matches(cur,owned)||shifted(cur)||matches(cur,old*entryGain))){
-   verifyUntil=0;gain=entryGain;
-   writeSpeed(old);
-   record("08 post-camera restore before=%g expected=%g actual=%g",cur,old,mem<float>(base+0x2f4ba38));
+  if(now()>verifyUntil||lostTimer||!touchedTimer){
+   verifyUntil=0;reportTime("settled");return;
   }
+  float cur=mem<float>(base+0x2f4ba38),goal=mem<float>(base+0x2f4ba3c);
+  if(cur!=goal){yieldTime();return;}
+  if(matches(cur,old))return;
+  if(!converted(cur,old)&&!converted(cur,owned)&&!shifted(cur)){yieldTime();return;}
+  reportTime("post-camera before");
+  verifyUntil=0;gain=entryGain;
+  writeSpeed(old);
+  reportTime("post-camera after");
+ }
+ // A stable external slowdown is not evidence of an orphaned WFS timer.
+ bool resetResidual(){
+  float cur=mem<float>(base+0x2f4ba38),goal=mem<float>(base+0x2f4ba3c);
+  if(active||cam||slow||lostTimer||!touchedTimer||cur!=goal||old!=entryTarget||
+     !(converted(cur,old)||converted(cur,owned)||shifted(cur))){
+   reportTime("manual reset refused");return false;
+  }
+  gain=entryGain;verifyUntil=0;
+  bool ok=writeSpeed(old);
+  if(ok)touchedTimer=false;
+  return ok;
  }
  bool timeFault{};
  static bool matches(float a,float b){return isfinite(a)&&abs(a-b)<=max(.0000001f,abs(b)*.00001f);}
@@ -366,25 +397,41 @@ struct Ownership{
  // never feed a modified speed back as the next session's starting value.
  bool writeSpeed(float desired){
   auto& cur=mem<float>(base+0x2f4ba38);auto& goal=mem<float>(base+0x2f4ba3c);
+  auto accepted=[&]{
+   if(!matches(cur,desired)||!matches(goal,desired))return false;
+   touchedTimer=true;
+   if(desired==old){cur=old;goal=entryTarget;}
+   reportTime("setter after");return true;
+  };
+  reportTime("setter before");
   float arg=desired/gain;
   call<void>(0x165bae0,base+0x339f420,arg,true);
-  if(matches(cur,desired)&&matches(goal,desired))return true;
+  if(accepted())return true;
   record("08 setter argument=%g expected=%g measured=%g/%g",arg,desired,cur,goal);
   float measured=goal/arg;
   if(cur==goal&&isfinite(measured)&&measured>=.5f&&measured<=2.f&&desired/measured<=4.f){
    gain=measured;
    call<void>(0x165bae0,base+0x339f420,desired/gain,true);
    record("08 compensated gain=%g result=%g/%g",gain,cur,goal);
-   if(matches(cur,desired)&&matches(goal,desired))return true;
+   if(accepted())return true;
   }
   // Same main-thread call, no intervening frame. Undo only this failed write.
-  cur=goal=old;timeFault=true;timed=slow=false;
+  cur=old;goal=entryTarget;timeFault=true;timed=slow=false;
   record("08 unsafe setter result rolled back=%g",old);
   return false;
  }
  void syncSpeed(){
-  if(!timed||!active||!cam||camera()!=cam||mem<P>(cam,0x28)!=freeState)return;
+  if(!active||!cam||camera()!=cam||mem<P>(cam,0x28)!=freeState)return;
   float cur=mem<float>(base+0x2f4ba38),goal=mem<float>(base+0x2f4ba3c);
+  // A camera conversion can precede the state-change notification by one tick.
+  if(touchedTimer&&cur==goal&&converted(cur,slow?owned:old)){
+   reportTime("camera conversion before state change");
+   timeFault=true;return;
+  }
+  if(!timed){
+   if(touchedTimer&&!slow&&!atBaseline())yieldTime();
+   return;
+  }
   float wanted=slow?owned:old;
   if(matches(cur,wanted)&&matches(goal,wanted))return;
   if(slow&&cur==goal&&shifted(cur)){
@@ -392,7 +439,7 @@ struct Ownership{
    gain=1;
   }else if(cur!=goal||(goal!=1.f&&!matches(goal,old))){
    record("08 external change current=%g target=%g wanted=%g",cur,goal,wanted);
-   timed=false;return;
+   yieldTime();return;
   }
   if(++corrections>3){
    record("08 repeated timer overwrite; restore baseline once and exit");
@@ -435,24 +482,24 @@ struct Ownership{
   if(layerOther)call<bool>(0x166a7b0,input,id,layerOther,enable,3);
  }
  void restoreSpeed(){
-  if(slow){
-   try{
-    auto& cur=mem<float>(base+0x2f4ba38);auto& goal=mem<float>(base+0x2f4ba3c);
-    if(cur==goal&&shifted(cur))gain=1;
-    if((matches(cur,owned)&&matches(goal,owned))||(cur==goal&&shifted(cur))||(timed&&cur==1.f&&goal==1.f)){
-     if(writeSpeed(old))cur=goal=old; // Prevent rounding drift on a compensated restore.
-    }else{
-     if(matches(goal,owned))goal=old;
-     if(matches(cur,owned))cur=old;
-    }
-    slow=false;
-    record("08 restore request=%g current=%g target=%g pending=%d",old,cur,goal,slow);
-   }catch(...){record("timer restore failed");}
-  }
+  if(!slow)return;
+  try{
+   float cur=mem<float>(base+0x2f4ba38),goal=mem<float>(base+0x2f4ba3c);
+   reportTime("restore before");
+   if(cur!=goal||lostTimer){yieldTime();return;}
+   if(!matches(cur,old)){
+    if(shifted(cur))gain=1;
+    else if(converted(cur,owned))gain=entryGain;
+    else if(!matches(cur,owned)&&!(timed&&cur==1.f)){yieldTime();return;}
+    writeSpeed(old);
+   }
+   slow=false;
+   reportTime("restore after");
+  }catch(...){record("08 timer restore failed");}
  }
  void restore(){
-  if(cam&&timed&&!verifyUntil)verifyUntil=now()+(entryGain==1?.25:1.);
   active=false;restoreSpeed();
+  if(cam&&touchedTimer&&!lostTimer&&!verifyUntil){verifyUntil=now()+2.;reportTime("camera return armed");}
   if(cam){
    try{
     if(cam==camera()&&cameraOK(cam)&&mem<P>(cam,0x28)==freeState&&
@@ -486,6 +533,7 @@ struct Ownership{
     if(cam!=camera()||!accessible(cam,0x30)||mem<P>(cam,0x28)!=freeState)cam=0;
    }catch(...){record("camera restore failed");}
   }
+  if(!cam&&verifyUntil){reportTime("camera returned");verifyReturn();}
   if(locked){
    try{
     if(ownsInput()){
@@ -510,28 +558,7 @@ struct Ownership{
    why,(void*)cam,(void*)original,(void*)freeState,(void*)input,(void*)layer,active,locked,slow);
   return false;
  }
- bool take(P c,P parent,bool cameraOnly=false){
-  failure="none";timeFault=false;
-  bool cameraOn=cfg.Camera,inputOn=cfg.InputBlock,timeOn=cfg.TimeScale&&!cameraOnly&&cfg.Slow<1.f;
-  step("BEFORE ownership validation");
-  if(cam||locked||slow||!c||!exterior(parent))return reject("ownership pending or cell not exterior");
-  checkedBegin=touchedFree=flipped=false;layerMask=layerOther=0;
-  original=mem<P>(c,0x28);freeState=mem<P>(c,0xf8);
-  if(!original||(cameraOn&&(!stateOK(freeState,c,3)||!cameraOK(c)))||
-    (original!=mem<P>(c,0xe0)&&original!=mem<P>(c,0x120)))return reject("invalid first/third/free camera state");
-  forceManager=manager();
-  const bool haveManager=accessible(forceManager,0x180);
-  forceBefore=haveManager?mem<U>(forceManager,0x120):0;
-  forceOtherBefore=haveManager?mem<U>(forceManager,0x124):0;
-  old=mem<float>(base+0x2f4ba38);
-  if(timeOn&&(!(isfinite(old)&&old>0&&old*cfg.Slow>0)||mem<float>(base+0x2f4ba3c)!=old)){
-   record("08 preserve other time owner current=%g target=%g",old,mem<float>(base+0x2f4ba3c));timeOn=false;
-  }
-  timed=timeOn;corrections=0;entryGain=gain=1;verifyUntil=0;
-  if(timeOn&&old<.10f){timeFault=true;return reject("unstable low timer baseline; refusing further slowdown");}
-  cell=parent;world=mem<P>(cell,0xc8);
-  record("AFTER validation cam=%p current=%p free=%p cell=%p world=%p time=%.3f",(void*)c,(void*)original,(void*)freeState,(void*)cell,(void*)world,old);
-  if(inputOn){
+ bool prepareLayer(){
   step("BEFORE input layer allocation");
   if(!ownsInput()){
    input=manager();layer=0;
@@ -546,6 +573,50 @@ struct Ownership{
   layerMask=initialMask;
   layerOther=U(layers.data[mem<U>(layer)]>>32)&otherMask;
   step("AFTER input layer allocation");
+  return true;
+ }
+ bool blockLayer(U requiredOff=0x41){
+  if(!ownsInput())return reject("layer lost after camera change");
+  step("BEFORE input block");
+  locked=true;controls(false);guardFreeInput();
+  if(!ownsInput())return reject("input layer changed during lock");
+  const auto& applied=mem<Array>(input,0x130);
+  U slot=mem<U>(layer);
+  if(!applied.sane()||slot>=applied.size||!accessible(P(applied.data),applied.size*8ull)||
+     (applied.data[slot]&(P(layerOther)<<32|layerMask)))return reject("tactical input layer incomplete");
+  if((mem<U>(input,0x118)|mem<U>(input,0x120))&requiredOff){
+   record("07 input enabled=%08X forced=%08X",mem<U>(input,0x118),mem<U>(input,0x120));
+   return reject("movement or attack still enabled");
+  }
+  step("AFTER input block");
+  return true;
+ }
+ bool take(P c,P parent,bool cameraOnly=false){
+  failure="none";timeFault=false;
+  bool cameraOn=cfg.Camera,inputOn=cfg.InputBlock,timeOn=cfg.TimeScale&&!cameraOnly&&cfg.Slow<1.f;
+  step("BEFORE ownership validation");
+  if(cam||locked||slow||!c||!exterior(parent))return reject("ownership pending or cell not exterior");
+  checkedBegin=touchedFree=flipped=false;layerMask=layerOther=0;
+  original=mem<P>(c,0x28);freeState=mem<P>(c,0xf8);
+  if(!original||(cameraOn&&(!stateOK(freeState,c,3)||!cameraOK(c)))||
+    (original!=mem<P>(c,0xe0)&&original!=mem<P>(c,0x120)))return reject("invalid first/third/free camera state");
+  forceManager=manager();
+  const bool haveManager=accessible(forceManager,0x180);
+  forceBefore=haveManager?mem<U>(forceManager,0x120):0;
+  forceOtherBefore=haveManager?mem<U>(forceManager,0x124):0;
+  verifyReturn();
+  old=mem<float>(base+0x2f4ba38);entryTarget=mem<float>(base+0x2f4ba3c);
+  touchedTimer=lostTimer=false;owned=0;
+  if(timeOn&&(!(isfinite(old)&&old>0&&old*cfg.Slow>0)||mem<float>(base+0x2f4ba3c)!=old)){
+   record("08 preserve other time owner current=%g target=%g",old,mem<float>(base+0x2f4ba3c));timeOn=false;
+  }
+  timed=timeOn;corrections=0;entryGain=gain=1;verifyUntil=0;
+  reportTime("capture");
+  if(timeOn&&old<.10f){timeFault=true;return reject("unstable low timer baseline; refusing further slowdown");}
+  cell=parent;world=mem<P>(cell,0xc8);
+  record("AFTER validation cam=%p current=%p free=%p cell=%p world=%p time=%.3f",(void*)c,(void*)original,(void*)freeState,(void*)cell,(void*)world,old);
+  if(inputOn){
+  if(!prepareLayer())return false;
   }
   if(cameraOn){
   if(camera()!=c||!cameraOK(c)||mem<P>(c,0x28)!=original)return reject("camera changed before switch");
@@ -557,19 +628,10 @@ struct Ownership{
   record("09 current free state id=3 object=%p",(void*)freeState);
   }
   if(inputOn){
-  if(!ownsInput())return reject("layer lost after camera change");
-  step("BEFORE input block");
-  locked=true;controls(false);guardFreeInput();
-  if(!ownsInput())return reject("input layer changed during lock");
-  const auto& applied=mem<Array>(input,0x130);
-  U slot=mem<U>(layer);
-  if(!applied.sane()||slot>=applied.size||!accessible(P(applied.data),applied.size*8ull)||
-     (applied.data[slot]&(P(layerOther)<<32|layerMask)))return reject("tactical input layer incomplete");
-  if((mem<U>(input,0x118)|mem<U>(input,0x120))&0x41){
-   record("07 input enabled=%08X forced=%08X",mem<U>(input,0x118),mem<U>(input,0x120));
-   return reject("movement or attack still enabled");
+  if(!blockLayer())return false;
   }
-  step("AFTER input block");
+  if(timeOn&&!atBaseline()){
+   timed=timeOn=false;reportTime("changed before first write");
   }
   if(timeOn){
   step("BEFORE slow");
@@ -595,3 +657,4 @@ struct Ownership{
   record("pitch requested down=%.2f radians=%.5f",cfg.angle,pitch);
  }
 } own;
+

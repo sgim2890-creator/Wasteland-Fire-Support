@@ -8,7 +8,8 @@ struct Settings {
  static constexpr char file[]="Data\\MCM\\Settings\\WastelandFireSupport.ini";
  static constexpr int keys[]={'H','R','Y',VK_RETURN,'B','C','F','G','J','K','L','M','N','P','T','U','V','X','Z',VK_F2,VK_F3,VK_F4,VK_F6,VK_F8,VK_F10,VK_F11};
  bool apply(const char* text){
-  Config c=baseConfig;
+  standalone::Options options;
+  Config c=baseConfig;RavenSettings nextGun;
   int assigned[]={c.RequestKey,c.scanKey,c.exitKey,c.confirmKey};
   while(text&&*text){
    const char* end=strchr(text,'\n');if(!end)end=text+strlen(text);
@@ -17,7 +18,9 @@ struct Settings {
     string key(text,eq);key.erase(remove_if(key.begin(),key.end(),[](char v){return v==' '||v=='\t';}),key.end());
     char* tail{};double x=strtod(eq+1,&tail);
     if(tail!=eq+1&&tail<=end&&isfinite(x)){
-     auto is=[&](const char* k){return !_stricmp(key.c_str(),k);};
+     options.set(key.c_str(),x);nextGun.set(key.c_str(),x);auto is=[&](const char* k){return !_stricmp(key.c_str(),k);};
+     if(is("iTerminalMode"))c.terminalMode=int(clamp(x,0.,3.));
+     if(is("iReducedFlash"))c.reducedFlash=int(clamp(x,0.,1.));
      if(is("iRotor"))c.Rotor=(x>=1);
      if(is("iRpm"))c.Rpm=int(clamp(x,60.,240.));
      if(is("iFreeZoom"))c.FreeZoom=(x>=1);
@@ -31,7 +34,7 @@ struct Settings {
      if(is("iRadioFilter"))c.RadioFilter=(x>=1);
      if(is("iNoise"))c.Noise=int(clamp(x,0.,100.));
      if(is("iMaster"))c.Master=int(clamp(x,0.,1.));
-     if(is("iDefaultSupport"))c.DefaultSupport=int(clamp(x,0.,1.));
+     if(is("iDefaultSupport"))c.DefaultSupport=int(clamp(x,0.,2.));
      if(is("iRemember"))c.Remember=int(clamp(x,0.,1.));
      if(is("iCinema"))c.Cinema=int(clamp(x,0.,1.));
      if(is("iFollow"))c.Follow=int(clamp(x,0.,1.));
@@ -84,12 +87,18 @@ struct Settings {
   for(int i=0;i<4;i++){
    for(int j=0;j<i;j++)if(assigned[i]==assigned[j])ok=false;
    if(assigned[i]==VK_ESCAPE||assigned[i]==VK_END||
-      (c.Enabled&&c.Debug&&(assigned[i]==c.PingKey||assigned[i]==c.TargetKey||assigned[i]==c.PreviewKey||assigned[i]==c.ChargeKey)))ok=false;
+      (c.Enabled&&(assigned[i]==c.PingKey||assigned[i]==c.TargetKey||assigned[i]==c.PreviewKey||assigned[i]==c.ChargeKey)))ok=false;
   }
   if(ok){c.RequestKey=assigned[0];c.scanKey=assigned[1];c.exitKey=assigned[2];c.confirmKey=assigned[3];}
   else{c.RequestKey='H';c.scanKey='R';c.exitKey='Y';c.confirmKey=VK_RETURN;}
   c.IntervalMax=max(c.IntervalMax,c.IntervalMin);
-  cfg=c;return ok;
+  gs=nextGun.Reset?RavenSettings{}:nextGun;
+  if(gs.MoveSet==2&&(gs.VisionKey!=0||c.exitKey=='I'||c.exitKey=='J'||c.exitKey=='K'||c.exitKey=='L'))gs.MoveSet=1;
+  if(!gs.MoveSet&&(c.exitKey=='W'||c.exitKey=='A'||c.exitKey=='S'||c.exitKey=='D'))gs.MoveSet=1;
+  if(gs.NextKey==2&&(c.exitKey=='P'||c.RequestKey=='P'))gs.NextKey=0;
+  if("VJKL"[gs.VisionKey]==c.exitKey)gs.VisionKey=c.exitKey=='V'?1:0;
+  if("TBNM"[gs.TrackKey]==c.exitKey)gs.TrackKey=c.exitKey=='T'?1:0;
+  gs.Recover=nextGun.Recover;if(gs.Recover)gs.Enable=0;cfg=c;standalone::opt=options;standalone::bank.normalize();return ok;
  }
  void readSettings(double t,const char* path){
   if(t<next)return;

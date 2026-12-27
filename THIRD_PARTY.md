@@ -1,4 +1,4 @@
-# WFS v3.5.2 Classic dependency and notice register
+# WFS v5.0.0 dependency and notice register
 
 ## External software used at runtime
 
@@ -21,11 +21,15 @@ No CommonLibF4 implementation, submodule, header include or linked CommonLibF4 t
 
 OpenAI Codex was used for code, testing and documentation. It is not a runtime dependency. Third-party terms remain with the respective rights holders. See [PERMISSIONS.md](PERMISSIONS.md) for WFS release terms.
 
-## Classic integrations
+## Runtime integrations
 
-- Prisma UI by StarkMP, Fallout 4 port by NomadsReach. The source package includes the [modder API header](https://github.com/NomadsReach/framework-F4-Conversion/blob/main/src/PrismaUI_F4_API.h) unmodified, Git blob 81f641fa3470e547f4ca01641b8c3fc385aef4d2. The header explicitly permits copying for plugin development. Preserve the [Prisma UI license](sdk/PrismaUI-LICENSE.md). The framework, renderer and vendor SDKs are installed separately. WFS uses the V1 interface. No permission to distribute modified framework builds is implied.
-- [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497) 1.11.240.0. The configuration files are WFS-authored. MCM binaries and scripts are not included.
+- [Prisma UI F4](https://www.nexusmods.com/fallout4/mods/105454?tab=files) by StarkMP, Fallout 4 port by NomadsReach. The source package includes the [modder API header](https://github.com/NomadsReach/framework-F4-Conversion/blob/main/src/PrismaUI_F4_API.h) unmodified, Git blob 81f641fa3470e547f4ca01641b8c3fc385aef4d2. The header explicitly permits copying for plugin development. Preserve the [Prisma UI license](sdk/PrismaUI-LICENSE.md). The framework, renderer and vendor SDKs are installed separately. WFS uses the V1 interface. No permission to distribute modified framework builds is implied.
+- [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497) for 1.11.240 (optional settings menu). The configuration files are WFS-authored. MCM binaries and scripts are not included.
 - [Caprica](https://github.com/Orvid/Caprica) by Orvid and contributors was consulted for instruction names and format. No Caprica compiler or code is bundled. WFS builds its own quest bytecode and new records with bridge.py, world_quest.py and rocket_quest.py. The scripts refer to installed Fallout 4 forms and native methods.
 - Python 3 and Node.js are external development tools. The authored build and validation scripts use standard libraries. Korean radio uses ElevenLabs synthetic speech. See [asset terms](ASSET_LICENSE.md) for the audio and the locally generated mesh. The mod ships no game archives, fonts, third-party renderer or UI framework binaries.
 
 The project-specific terms in PERMISSIONS.md retain the credited runtime-port exception. No CommonLibF4 implementation was found linked in this build. The notice in NOTICE.txt concerns the MIT references only. For original credits and reference links see Credits.txt.
+
+## Tactical Terminal
+
+Blender and PyNifly are external authoring tools. Optional offline scripts also use Python scientific and media packages. No tool installation, skeleton or private reference input is shipped. No PIP-Pad, Fusion Map or Baka Disable POV Scroll package is required or included. WFS filters wheel events in selectionRC2.h. WCB integration uses optional exports. See [asset provenance](ASSET_LICENSES.md).

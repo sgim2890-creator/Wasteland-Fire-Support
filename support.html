@@ -1,0 +1,281 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><style>
+body{margin:0;background:transparent;pointer-events:none;overflow:hidden;font-family:'Malgun Gothic',sans-serif}
+[hidden]{display:none!important}
+#score,#medal,#unlock{position:fixed;left:54%;top:49%}
+#medal,#unlock{left:50%;top:29%;transform:translateX(-50%)}
+#score,#medal{font-weight:800;color:#ffde78;text-shadow:0 .14vh .3vh #140e04,0 0 .5vh #000}
+#scoreBody{display:flex;gap:1vh;align-items:flex-start;transform-origin:left center}
+#gain{font-size:2.65vh;line-height:1.15}
+#reasons{white-space:pre;color:#fff2bb;font-size:1.57vh;line-height:1.47}
+#badge{font-size:1.6vh;letter-spacing:.08em;border-bottom:1px solid #ffcf55;padding:.53vh 1.3vh;background:linear-gradient(90deg,transparent,#171b20c9,transparent)}
+#badge:before{content:'\25C8';margin-right:.8vh}
+#gain{font-variant-numeric:tabular-nums;min-width:3.6em;transform-origin:left center}
+#rewards,#unlock{position:fixed;pointer-events:none;font:700 1.48vh Arial,sans-serif;text-shadow:0 1px 3px black}
+#rewards{color:#a7b1ba;min-width:17vh;padding:1vh 2vh 1vh 1vh;line-height:1.75;background:linear-gradient(90deg,#0d141dd9,transparent);border-left:.18vh solid #d4ba72}
+#progressLabel,.charging{color:#fff;font-variant-numeric:tabular-nums}
+#track{height:.24vh;background:#52606c;margin:.4vh 0}
+#meter{display:block;height:100%;background:#ffdc80;transform-origin:left;transition:transform 100ms ease-out}
+#unlock,.armed{color:#ffda72}
+#unlock{padding:.55vh 1.3vh;background:#101721dc}
+#scoreBody{opacity:0;gap:0;min-height:8vh;font-family:'Segoe UI','Malgun Gothic',sans-serif;text-shadow:0 1px 3px #151104}
+#reasons{position:relative;width:8em;height:5.7em;font-weight:700}
+#reasons span{color:inherit;position:absolute;left:0;top:0;white-space:nowrap}
+#gain{font-weight:900;min-width:3.18em;font-stretch:condensed;letter-spacing:-.035em}
+#rewards{width:max-content;white-space:nowrap}
+#rewards .ACTIVE{color:#fff}#rewards .RESERVED{color:#ffd985}
+#rewards{width:7.8vh;min-width:0;padding:0;background:none;border:0;text-align:center;line-height:1.25;font:700 1.35vh 'Segoe UI','Malgun Gothic',sans-serif}
+#rewards [hidden]{display:none!important}
+#progressLabel,#need,#callKey{background:#0a121bdd;letter-spacing:.045em;padding:.22vh .1vh;color:#f2f5fa}
+#need{font-size:1.18vh;color:#efda9b}
+#track{background:#42505d;margin:0;height:.25vh}
+.skill{font-size:1.22vh;position:relative;margin:.37vh 0;height:5.6vh;background:linear-gradient(125deg,#1b2734ed,#0c131edb);border:1px solid #74839765;color:#a8b4c0;transition:transform .13s ease-out,color .16s;transform-origin:right center}
+.skill svg{position:absolute;left:14%;top:4%;width:77%;height:70%;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9;fill:none}
+.skill b{position:absolute;bottom:2%;left:0;width:100%;font-weight:700}
+.skill i{position:absolute;bottom:0;left:0;width:.27vh;height:100%;background:currentColor;transform-origin:bottom;transition:transform .2s ease-out}
+.skill em{position:absolute;right:108%;top:20%;padding:.65vh 1vh;background:linear-gradient(90deg,#0c142100,#0c1421eb 18%);font-style:normal;opacity:0;transform:translateX(.5vh);transition:opacity .13s,transform .15s;white-space:nowrap}
+.expanded .skill em,.skill.SELECTED em,.skill.RESERVED em,.skill.TARGETING em,.skill.ACTIVE em{opacity:1;transform:none}
+.skill.LOCKED{opacity:.64}.skill.PROGRESS{color:#f0f5fa}.skill.READY,.skill.SELECTED{color:#f5d36b;border-color:#f5d36bad;background:linear-gradient(125deg,#403622e8,#141a20ea)}
+.skill.picked:before{content:'';position:absolute;top:37%;right:101%;border:.65vh solid transparent;border-right-color:white}
+.skill.SELECTED{transform:scale(1.05);border-color:white}
+.skill.ACTIVE,.skill.RESERVED,.skill.TARGETING{color:#95deff}
+.skill.UNAVAILABLE{opacity:.66}
+#rewards{width:26vh;max-width:42vw;display:flex;flex-direction:column;gap:.28vh;z-index:6;text-align:left;font:600 1.36vh 'Malgun Gothic','Segoe UI',sans-serif;letter-spacing:.02em;color:#eaf4ff;white-space:nowrap}
+#rewards[hidden],#rewards .skill[hidden],#rewards #need{display:none!important}
+#rewards .skill{box-sizing:border-box;width:100%;height:5.15vh;padding:0;margin:0;transform:none;border:1px solid #8797aa60;background:linear-gradient(90deg,#0c1724eb,#172738d9);color:#c8d2de;opacity:.86}
+#rewards .skill svg{left:.7vh;top:.78vh;width:4.5vh;height:3.3vh}
+#rewards .skill em,#rewards .skill b{opacity:1;left:5.8vh;right:auto;top:.57vh;width:auto;bottom:auto;transform:none;font-size:1.28vh;line-height:1.5vh;padding:0;background:none;font-style:normal}
+#rewards .skill b{top:2.64vh;font-size:1.16vh;color:#c3d1db;font-variant-numeric:tabular-nums}
+#rewards .skill.picked{color:#ffdf8a;opacity:1;border-color:#e3bc66;background:linear-gradient(90deg,#44371ff5,#152031ef)}
+#rewards .skill.picked:before{display:none}
+#rewards #progressLabel,#rewards #callKey{font-size:1.18vh;padding:.3vh .7vh;background:#0b141fc9}
+#rewards #callKey{color:#bfd1df;letter-spacing:0;order:6}
+#rewards #reward0{order:2}#rewards #reward1{order:3}#rewards #reward2{order:4}
+
+
+#rewards{width:28vh;gap:.32vh}
+#rewards .skill{height:6.15vh;transition:opacity 90ms,transform 90ms,color 90ms,border-color 90ms;transform-origin:right center}
+#rewards .skill svg{top:1.37vh}
+#rewards .skill em{font-size:1.32vh;top:.58vh}
+#rewards .skill small{position:absolute;left:5.8vh;top:2.28vh;font:600 .91vh/1.1vh 'Segoe UI',sans-serif;letter-spacing:.15em;opacity:.73}
+#rewards .skill b{top:3.97vh}
+#rewards.expanded .skill{animation:wfsOpen .14s ease-out;opacity:.76}
+#rewards .skill.PROGRESS,#rewards .skill.LOCKED,#rewards .skill.UNAVAILABLE{color:#acb5c0}
+#rewards.expanded .skill.picked{transform:scaleX(1.035);opacity:1;box-shadow:inset .32vh 0 #ffdc85}
+#rewards .skill.picked svg{color:#ffde91}
+#rewards:not(.expanded) .skill.picked{animation:wfsClose .115s ease-out}
+#rewards .skill.RESERVED{border-color:#ffedab;color:#fff4cd}
+@keyframes wfsOpen{from{opacity:.1;transform:translateX(1.55vh)}}
+@keyframes wfsClose{from{opacity:.64;transform:scaleX(1.03)}}
+
+/* Three support rows even outside selection. */
+#rewards:not(.expanded) .skill:not(.picked){height:3.12vh;opacity:.91;background:linear-gradient(90deg,#0c1724ed,#172738be)}
+#rewards:not(.expanded) .skill:not(.picked) svg{width:3.1vh;height:2.2vh;top:.4vh;left:.8vh}
+#rewards:not(.expanded) .skill:not(.picked) em{top:.65vh;left:4.7vh;font-size:1.24vh;line-height:1.6vh}
+#rewards:not(.expanded) .skill:not(.picked) b,#rewards:not(.expanded) .skill:not(.picked) small{display:none}
+#rewards:not(.expanded) .skill.picked{box-shadow:inset .32vh 0 #ffdc85}
+#rewards{transform-origin:right center;font-family:'Segoe UI','Malgun Gothic',sans-serif}
+#rewards .skill em{font-size:1.24vh}
+</style><body><div id="rewards" hidden><div id="progressLabel"></div><div id="need"></div><div id="track"><i id="meter"></i></div><div id="reward2" class="skill"><i id="meterFill2"></i><svg viewBox="0 0 50 32"><path d="M25 2L29 5L31 13L46 19V23L31 20L29 26L35 29H15L21 26L19 20L4 23V19L19 13L21 5Z M11 14V10 M7 15V12 M39 14V10 M43 15V12 M25 7V14"/></svg><small id="en952"></small><b id="qty2"></b><em id="detail2"></em></div><div id="reward1" class="skill"><i id="meterFill1"></i><svg viewBox="0 0 50 32"><path d="M4 20L19 15L25 11H33L37 15L44 16L47 20L43 23H21L15 20H4Z M4 20L2 12H6L11 17 M23 13L19 7M14 7H26 M35 13L38 7 M32 7H44 M23 23V26H39 M31 14V18H37L34 14"/></svg><small id="en951"></small><b id="qty1"></b><em id="detail1"></em></div><div id="reward0" class="skill"><i id="meterFill0"></i><svg viewBox="0 0 50 32"><path d="M8 22L21 9Q27 4 31 5Q32 9 27 15L14 28Z M17 13L23 19M9 20L5 19L2 22L9 24L11 31L14 28 M36 9A9 9 0 1 0 45 18 M36 14V22 M32 18H40"/></svg><small id="en950"></small><b id="qty0"></b><em id="detail0"></em></div><div id="callKey"></div></div><div id="unlock" hidden></div><div id="score" hidden><div id="scoreBody"><b id="gain"></b><span id="reasons"><span id="why0" hidden></span><span id="why1" hidden></span><span id="why2" hidden></span><span id="why3" hidden></span></span></div></div><div id="medal" hidden><div id="badge"></div></div><script>
+'use strict';
+const get=id=>document.getElementById(id),write=(id,x)=>get(id).textContent=x,
+clamp=(x,a,b,d)=>Number.isFinite(x)?Math.min(b,Math.max(a,x)):d;
+let scoreId=0,scoreSettings={},framePending=false,supportKey='',revision=-1,hiddenTimer,alertTimer,supportUI={},layoutAt=0;
+const captions={Headshot:'헤드샷',LegendaryBonus:'전설 적 처치'};
+function animateFrame(){scoreFrame(clockMs());framePending=!!cinematic;if(framePending)requestAnimationFrame(animateFrame)}
+function scheduleFit(){
+ const b=get('rewards'),u=supportUI,z=Math.min(u.scale,innerWidth/Math.max(1,b.offsetWidth));
+ const w=b.offsetWidth*z,h=b.offsetHeight*z;
+ b.style.transform='translate(-100%,-50%) scale('+z+')';
+ b.style.left=Math.max(w,innerWidth*u.x/100)+'px';
+ b.style.top=Math.max(h/2,Math.min(innerHeight-h/2,innerHeight*u.y/100))+'px';
+}
+window.addEventListener('resize',scheduleFit);
+Object.assign(captions,{Human:'처치',LegendaryBonus:'전설 적 처치',Elite:'정예병 처치',Artillery:'포격 처치',Strafe:'지원 사격',Gunship:'건십 처치'});
+const clockMs=()=>typeof performance!=='undefined'?performance.now():Date.now();
+const fraction=x=>Math.max(0,Math.min(1,x));
+function curve(x,x1,y1,x2,y2){
+ if(x<=0||x>=1)return fraction(x);
+ let lo=0,hi=1,t=x;
+ const cubic=(a,b)=>3*t*(1-t)*((1-t)*a+t*b)+t*t*t;
+ for(let i=0;i<12;i++){if(cubic(x1,x2)<x)lo=t;else hi=t;t=(lo+hi)/2}
+ return cubic(y1,y2)
+}
+const easeIn=x=>curve(x,.16,1,.3,1),settle=x=>curve(x,.22,1,.36,1),easeExit=x=>curve(x,.4,0,1,1);
+let cinematic=null,scoreFloor=0,shownEvent=0,scoreReceived=0;
+function stopScore(){
+ cinematic=null;get('score').hidden=get('medal').hidden=true;
+}
+function reasonTracks(previous,lines,time,delay,gap){
+ const remaining=new Set([0,1,2,3]),tracks=[];
+ for(const [i,key] of lines.entries()){
+  const old=previous.find(r=>r.key===key);
+  if(old){remaining.delete(old.slot);tracks.push({...old,move:time,from:old.pos,to:i})}
+ }
+ let order=0;
+ for(const [i,key] of lines.entries()){
+  if(tracks.some(x=>x.key===key))continue;
+  const slot=remaining.values().next().value;remaining.delete(slot);
+  const start=time+delay+gap*order++;
+  tracks.push({key,slot,start,move:start,from:i+.24,to:i,pos:i+.24});
+  write('why'+slot,captions[key]||key)
+ }
+ for(let i=0;i<4;i++)get('why'+i).hidden=remaining.has(i);
+ return tracks
+}
+function scoreFrame(now){
+ const c=cinematic;if(!c)return;
+ const t=now-c.start;
+ const a=easeIn(t/c.enter),b=settle((t-c.enter)/c.settle);
+ const e=easeExit((now-c.until)/c.exit),count=fraction((now-c.addAt)/c.count);
+ const bounce=1+.014*(4*count*(1-count));
+ c.opacity=(c.alpha+(1-c.alpha)*a)*(1-e);
+ c.y=c.offsetY*(1-a)+c.end*e;
+ const initial=(c.small+(c.peak-c.small)*a+(c.rest-c.peak)*b);
+ const scale=c.added?Math.min(1.015,initial*bounce):initial;
+ c.value=Math.round(c.from+(c.to-c.from)*settle(count));
+ write('gain','+'+c.value);
+ const body=get('scoreBody').style;
+ body.opacity=String(c.opacity);
+ body.transform='translate3d('+c.offsetX*(1-a)+'px,'+c.y+'px,0)';
+ get('gain').style.transform='scale('+scale+')';
+ for(const r of c.tracks){
+  const q=easeIn((now-r.start)/100);
+  r.pos=r.from+(r.to-r.from)*settle((now-r.move)/130);
+  let style=get('why'+r.slot).style;
+  style.opacity=String(q);style.transform='translate3d('+(1-q)*4+'px,'+r.pos*1.42+'em,0)'
+ }
+ get('badge').style.opacity=String(easeIn((t-90)/110)*(1-e));
+ if(e>=1)stopScore()
+}
+function pointsHUD(s,sound){
+ if(!s){if(cinematic)stopScore();return}
+ const id=s.eventID||s.serial;
+ if(s.eventID&&id<=scoreFloor||id===scoreId)return;
+ scoreId=id;
+ const now=clockMs(),o=scoreSettings=s.options||{},a=typeof scoreLayout==="function"?scoreLayout(o.anim||{}):o.anim||{},m=s.medal||'';
+ const real=!!s.eventID&&!s.preview;
+ if(real){scoreFloor=id;scoreReceived++;}
+ if(o.EnableScoreHUD===false&&!o.EnableScoreSound){stopScore();return}
+ const val=(k,v,min,max)=>clamp(a[k],min,max,v);
+ const delay=val('ScoreDelayMs',45,0,500),enter=val('ScoreEnterMs',90,1,500),hold=val('ScoreHoldMs',950,100,5000);
+ let old=cinematic;
+ if(old&&(s.fresh||now>=old.until+old.exit))old=null;
+ const returning=old&&now>=old.until,continuing=old&&!returning;
+ const start=continuing?old.start:returning?now:now+delay;
+ const body=get('scoreBody'),num=get('gain'),reasons=get('reasons');
+ const unit=typeof innerHeight==='number'?innerHeight/1080:1;
+ const color=(v,f)=>/^#[0-9a-f]{6}$/i.test(v)?v:f;
+ num.style.color=color(a.NumberColor,'#F5D36B');reasons.style.color=color(a.ReasonColor,'#F6D982');
+ num.style.fontSize=unit*val('NumberPx',28,18,38)+'px';
+ reasons.style.fontSize=unit*val('ReasonPx',14,11,21)+'px';body.style.columnGap=unit*val('GapPx',12,5,24)+'px';
+ const unique=[...new Set(s.lines||[])].slice(-4);
+ let keys=unique.length>1?unique.filter(k=>!['Human','Creature'].includes(k)):unique;
+ if(a.Reasons===false)keys=[];
+ const gap=val('ReasonGapMs',45,35,60);
+ const tracks=reasonTracks(old?.tracks||[],keys,now,old?gap:val('ReasonDelayMs',165,0,600),gap);
+ const streak=Number(m)>0,multi=/^(Double|Triple|Quad|Penta|Multi)$/.test(m);
+ get('score').hidden=o.EnableScoreHUD===false;
+ get('medal').hidden=get('score').hidden||!o.EnableMedals||!m||a.Reasons===false;
+ write('badge',streak?m+' KILL STREAK   ·   '+m+'연속 처치':(multi?m+' KILL':m==='OneShot'?'ONE SHOT ONE KILL':m).toUpperCase()+'   ·   '+(captions[m]||''));
+ const rest=val('RestScale',1,.92,1.015);
+ const c=cinematic={id,real,receive:now,tracks,start,enter,rest,drawn:false,
+  added:!!old,from:old?old.value:s.amount,to:s.amount,addAt:now,count:val('ScoreCountMs',100,80,120),
+  small:continuing?old.small:returning?rest:val('StartScale',.94,.9,1),
+  peak:returning?rest:Math.min(1.08,val('PeakScale',1.025,1,1.08)),
+  alpha:continuing?old.alpha:returning?old.opacity:0,
+  offsetX:continuing?old.offsetX:returning?0:val('StartOffsetX',8,-20,20),
+  offsetY:continuing?old.offsetY:returning?old.y:val('StartOffsetY',3,-16,16),
+  settle:val('ScoreSettleMs',60,1,500),end:val('EndOffsetY',-5,-20,20),
+  until:now+delay+enter+hold,exit:val('ScoreExitMs',220,40,900)};
+ 
+ scoreFrame(now);c.domMs=clockMs()-now;
+ if(!framePending&&typeof requestAnimationFrame==='function'){framePending=true;requestAnimationFrame(animateFrame)}
+}
+const supportNames=['야포 포격','버티버드 기총소사','건십 지원'];
+let supportReadback=null,lastErrorRev=-1,lastRequest95=0;
+function supportHUD(s){
+ const box=get('rewards'),toast=get('unlock');
+ if(s?.camera||document.body?.classList?.contains('camera'))document.body?.classList?.toggle('camera',!!s?.camera);
+ if(!s||s.disabled||(!s.ui?.test&&s.connected===false&&s.ui?.hideDisconnected)){
+  supportReadback=null;
+  if(supportKey){box.hidden=toast.hidden=true;supportKey='';clearTimeout(alertTimer);clearTimeout(hiddenTimer);scheduleFit()}
+  return
+ }
+ const key=[s.ui.x,s.ui.y,s.ui.scale,s.ui.opacity,s.mode,s.progress,s.limits,s.indoor,s.score,s.connected,s.capabilities,s.error,s.points,s.ready,s.rev,s.busy,s.types,s.states,s.cooldowns,s.key,s.keyLabel,s.camera,s.menu,s.selected,s.expanded,s.cost,s.charges,s.blocked,s.occupied,s.indoor,s.requestID,s.purchase].join('/');
+ if(key===supportKey&&!box.hidden)return;
+ supportKey=key;supportUI=s.ui||{};box.hidden=false;
+ const test=!!supportUI.test,online=s.connected!==false&&!!s.types;
+ supportReadback={SupportBridgeConnected:online,SupportCapabilitiesReceived:s.capabilities||0,
+   SupportScoreReceived:s.points,SupportHUDRevision:s.rev||0,Test:test};
+ const picked3=Number.isInteger(s.selected)&&s.selected>=0&&s.selected<3?s.selected:0;
+ Object.assign(supportReadback,{API:s.api||0,SelectedSupport:picked3,Expanded:!!s.expanded,Charges:s.charges||[],Costs:s.cost||[],States:s.states||[],RequestID:s.requestID||0});
+ if(supportUI.diagnose)layoutAt=0;
+ const keyLabel=s.keyLabel||(s.key>=32&&s.key<127?String.fromCharCode(s.key):s.key?'VK '+s.key:'H');
+ let next=0,names=[],held=0;
+ const expanded3=!!s.expanded;
+ const labels3={ACTIVE:'지원 중',RESERVED:'호출 준비',TARGETING:'표적 지정',READY:'사용 가능',SELECTED:'사용 가능',PROGRESS:'점수 부족',LOCKED:'미획득'};
+ const reasons3=[];
+ for(let i=0;i<3;i++){
+  const el=get('reward'+i),bit=1<<i,ok=!!(s.ready&bit),cost=s.cost?.[i]??0;
+  const linked=online&&!!((s.capabilities??s.types)&bit);
+  const chosen=picked3===i;
+  el.hidden=false;
+  const status=linked?(s.states?.[i]||(ok?'READY':'LOCKED')):'UNAVAILABLE';
+  const reason=!online?'연결 대기':!linked?'지원 불가':s.indoor?'야외 전용':status==='COOLDOWN'?('대기 '+(s.cooldowns?.[i]||0)+'초'):
+   labels3[status]||(s.blocked?'호출 제한':s.busy?'다른 지원 진행 중':'사용 불가');
+  reasons3.push(reason);
+  const qty=s.charges?.[i]??Number(ok);
+  write('detail'+i,supportNames[i]+'  ·  '+reason);
+  const have=ok?cost:Math.min(cost,s.points||0);
+  const missing=!ok&&linked&&cost>have?' · '+(cost-have)+'점 부족':'';
+  const amount=s.mode===3?s.progress[i]:s.points;
+   write('qty'+i,s.mode===3?'호출권 '+qty+' / '+s.limits[i]+'    ·    '+amount+' / '+cost+' PT':s.purchase?amount+' / '+cost+' PT'+missing:s.mode===1?'재사용 대기 방식':'자유 호출');
+  write('en95'+i,['ARTILLERY STRIKE','STRAFING RUN','GUNSHIP'][i]);
+  get('meterFill'+i).style.transform='scaleY('+(ok?1:cost?Math.min(1,amount/cost):0)+')';
+  el.className='skill '+status+(chosen?' picked':'');
+  if(linked&&(s.unlock&bit)&&ok)names.push(supportNames[i])
+ }
+ supportReadback.SelectedReason=reasons3[picked3];
+ box.className=expanded3?'expanded':'';
+ box.style.opacity=clamp(supportUI.opacity,.1,1,.94);
+ write('progressLabel',expanded3?'화력 지원    /    SELECT':'화력 지원    /    '+(s.mode===3?'호출권':s.score?s.points+' PT':'WFS'));
+ write('need','');
+ write('callKey','['+keyLabel+'] '+(expanded3?'휠 선택  ·  놓기 확정  ·  우클릭 취소':'놓기 호출  /  길게 눌러 선택'));
+ const goal=s.cost?.[picked3]||0;
+ get('meter').style.transform='scaleX('+(goal?Math.min(1,(s.points||0)/goal):0)+')';
+ if(s.rev!==revision&&names.length){
+  toast.textContent=names.join('  ·  ')+'  사용 가능';toast.hidden=false;
+  clearTimeout(alertTimer);alertTimer=setTimeout(()=>toast.hidden=true,1800)
+ }
+ if(s.requestID&&s.requestID!==lastRequest95){
+  toast.textContent='화력 지원 요청  ·  '+supportNames[picked3];toast.hidden=false;
+  clearTimeout(alertTimer);alertTimer=setTimeout(()=>toast.hidden=true,1200)
+ }
+ lastRequest95=s.requestID||0;
+ if(s.error&&s.rev!==lastErrorRev){
+  lastErrorRev=s.rev;toast.textContent=['','WFS 연결 대기','지원 진행 중','지원 불가','위치 확인','호출권 부족','재사용 대기','호출 실패','야외에서만 호출 가능'][s.error]||'UNAVAILABLE';
+  toast.hidden=false;clearTimeout(alertTimer);alertTimer=setTimeout(()=>toast.hidden=true,1800)
+ }
+ revision=s.rev;clearTimeout(hiddenTimer);
+ if(!test&&supportUI.hide&&!s.expanded)hiddenTimer=setTimeout(()=>box.hidden=true,6500);
+ scheduleFit()
+}
+
+let previous=0;
+window.supportFrame=function(line){
+ const a=line.split(',').map(Number);
+ if(a.length!==35||!a.every(Number.isFinite))return;
+ const [mode,points,selected,expanded,key,x,y,scale,opacity]=a;
+ const cost=a.slice(9,12),cooldowns=a.slice(15,18),types=a[18],ready=a[19],event=a[21];
+ const ui={x,y,scale:scale/100,opacity:opacity/100};
+ if(a[32]||a[34])supportHUD({mode,points,selected,expanded,key,keyLabel:key===13?'Enter':key>=112?'F'+(key-111):String.fromCharCode(key),types,ready,cost,ui,
+  rev:a[20],error:a[24],indoor:a[25],score:a[33],charges:a.slice(12,15),cooldowns,progress:a.slice(26,29),limits:a.slice(29,32),
+  purchase:mode===2||mode===4,states:cost.map((_,i)=>cooldowns[i]?'COOLDOWN':ready&(1<<i)?'READY':'PROGRESS')});
+ else supportHUD(null);
+ if(event&&event!==previous){
+  const lines=['Human'];if(a[23]&1)lines.push('Headshot');if(a[23]&2)lines.push('LegendaryBonus');
+  pointsHUD({serial:event,amount:a[22],lines,fresh:!previous,options:{}});
+ }
+ previous=event;
+};
+</script></body></html>

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<style>
+html,body{margin:0;overflow:hidden;background:transparent;pointer-events:none}
+canvas{position:absolute;left:0;top:0;display:none;transform-origin:0 0}
+#signal{width:100%;height:100%;image-rendering:pixelated}
+#probe{position:absolute;display:none;top:2vh;left:1.6vw;margin:0;padding:14px 19px;color:#acffdb;background:rgba(1,15,14,.92);border-left:4px solid #48efad;font: bold clamp(10px,1.3vh,16px)/1.31 Consolas,monospace;z-index:10;white-space:pre-wrap;max-width:48vw}
+</style><pre id="probe"></pre>
+<canvas id="lcd" width="640" height="504"></canvas><canvas id="signal" width="384" height="216"></canvas>
+<script src="terminal.js"></script><script src="adjust.js"></script></html>

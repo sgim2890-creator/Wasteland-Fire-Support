@@ -64,7 +64,9 @@ struct GunAudit {
   if(!found){record("GUN skip %08X no valid loaded ref",j.id);return false;}
   P form=explosion(true);if(!form){record("GUN missing private EXPL 803");return false;}
   ++attempts;excludedUntil=t+2;
+  if(!ticket::valid())return false;
   bool ok=fire(j.pos,own.world,form,true);
+  if(ok&&!ticket::begin())record("WFS strafe commit rejected");
   record("GUN attempt=%d id=%08X xyz=%.1f %.1f %.1f attacker=14 radius=%.1f EXPLcreated=%d detail=%s",
     attempts,j.id,j.pos.x,j.pos.y,j.pos.z,mem<float>(form,0x128),ok,ok?"waiting for HP":rejection);
   if(ok){placed++;view.lastImpact=t;}

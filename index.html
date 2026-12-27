@@ -66,16 +66,16 @@ function frame(input){
    label(cx-304*s,top-40*s,"WFS   /   화력 지원 선택",mint,23);
    label(cx+302*s,top-40*s,dry?"SIMULATION":"LIVE",amber,16,"right");
    cards.forEach((card,i)=>{
-    const [icon,title,eng,desc]=card.split(";"),y=top+i*112*s,enabled=i!==1||air;
+    const [icon,title,eng,desc,reason]=card.split(";"),y=top+i*112*s,enabled=!reason&&(i!==1||air);
     const c=!enabled?red:i===choice?green:white;
     box(cx-310*s,y,620*s,100*s,i===choice?"#184337":"#10252a");
     if(i===choice)box(cx-310*s,y,4*s,100*s,c);
     label(cx-285*s,y+47*s,icon,c,40);
     label(cx-220*s,y+24*s,"0"+(i+1)+"   "+title,c,21);
     label(cx-220*s,y+51*s,eng,mint,15);label(cx-220*s,y+76*s,desc,white,15);
-    label(cx+285*s,y+24*s,enabled?"사용 가능":"비활성",c,15,"right");
+    label(cx+285*s,y+24*s,enabled?"사용 가능":(reason||"비활성"),c,15,"right");
    });
-   centerText("휠 / ↑↓ 선택     좌클릭 / "+vk(keys[3])+" 확정     "+vk(keys[2])+" 종료",cy+cards.length*56*s+25*s);
+   centerText("1·2·3 / 휠 선택     좌클릭 / "+vk(keys[3])+" 확정     "+vk(keys[2])+" 종료",cy+cards.length*56*s+25*s);
    return;
   }
   if(mode===2){
@@ -190,7 +190,7 @@ function frame(input){
  label(ox+17*s,by-16*s,"지정  "+points[0]+" / "+points[1],amber,17);
  label(ox+658*s,by-16*s,watch?"포격 진행":"LMB 추가   RMB 삭제   "+confirm+" 확정   "+exit+" 취소",white,15,"right");
  label(ox+17*s,by+17*s,"ALT "+alt+" m   DIST "+(range<0?"--":range)+" m",white,16);
- label(ox+17*s,by+36*s,"지원 "+charges+"/"+cap+"   처치 "+streak+"/"+kills+"   대기 "+delay+"s",mint,14);
+ label(ox+17*s,by+36*s,kills<0?(['자유 호출','재사용 대기',streak+' PT','호출권 '+charges+'/'+cap,streak+' PT'][-1-kills]+(delay?'   대기 '+delay+'s':'')):"지원 "+charges+"/"+cap+"   처치 "+streak+"/"+kills+"   대기 "+delay+"s",mint,14);
  const vk=keyName(key);
  label(ox+658*s,by+26*s,watch?"RMB 관전 종료 / "+exit+" 임무 취소":(cool<0?"":cool?"SCAN "+(cool/10).toFixed(1)+"s   ":"["+vk+"] 탐지   "),color,16,"right");
  function caption(text,y,c){
@@ -201,4 +201,4 @@ function frame(input){
  caption(fields[1],h*.915,white);caption(fields[2],oy+102*s,amber);
 }
 window.wfsFrame=function(data){if(typeof data==="string")frame(data)};
-</script></html>
+</script><script src="film.js"></script><script src="gunhud.js"></script></html>

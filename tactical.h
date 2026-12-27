@@ -157,9 +157,12 @@ struct TacticalHUD {
   put(cfg.Shells-(view.active?strike.index:0));put(cfg.Shells);
   put(view.active?(cfg.ShowCountdown&&strike.active&&!strike.index?int(ceil(max(0.,strike.next-t)*10)):-1):int(ceil(max(0.,cfg.Timeout-t+obs.begin)*10)));
   put(int(obs.height));put(int(cfg.Radius));put(cfg.scan?int(ceil(max(0.,radar.readyAt-t)*10)):-1);
-  put(progress.charges);put(progress.count);put(cfg.Kills);put(cfg.MaxCharges);
+  if(standalone::local){
+   auto& b=standalone::bank;auto& o=standalone::opt;int i=b.selected;
+   put(b.data.charges[i]);put(b.data.points);put(-1-o.mode);put(o.limit[i]);
+  }else{put(progress.charges);put(progress.count);put(cfg.Kills);put(cfg.MaxCharges);}
   put(valid?int(dist(target,obs.anchor)/cfg.UnitsPerMeter):-1);
-  put(cfg.scanKey);put(int(ceil(max(0.,progress.until-t))));
+  put(cfg.scanKey);put(standalone::local?standalone::bank.wait(standalone::bank.selected,t):int(ceil(max(0.,progress.until-t))));
   project(obs.anchor);
   bool locked=view.active&&cfg.ShowTargetMarker;
   V aim=locked?strike.center:target;
@@ -184,7 +187,7 @@ struct TacticalHUD {
   put(points.count);put(points.limit());put(cfg.exitKey);put(cfg.confirmKey);
   if(!view.active||cfg.ShowTargetMarker)
    for(int i=0;i<points.count;i++)project(points.slots[i].pos);
-  if(sortie.menu||sortie.air()||director.live)cinematicPacket(data,t,put,project);
+  if(!(ticket::token&&sortie.menu)&&(sortie.menu||sortie.air()||director.live))cinematicPacket(data,t,put,project);
   return data;
  }
  bool paint(double t,int w,int h,bool valid,V target,bool test,const wstring& notice){

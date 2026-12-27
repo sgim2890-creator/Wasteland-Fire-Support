@@ -10,6 +10,7 @@
 #include <random>
 using U=uint32_t;
 using P=uintptr_t;
+
 using namespace std;
 struct V{float x{},y{},z{};};
 float dist(V a,V b){return hypot(a.x-b.x,a.y-b.y,a.z-b.z);}
@@ -18,9 +19,16 @@ double testOffset{};
 bool testWaveOut{};
 double now(){return GetTickCount64()/1000.+testOffset;}
 #else
-double now(){return GetTickCount64()/1000.;}
+double now(){
+ static const double inv=[](){LARGE_INTEGER f;QueryPerformanceFrequency(&f);return 1./double(f.QuadPart);}();
+ LARGE_INTEGER q;QueryPerformanceCounter(&q);return double(q.QuadPart)*inv;
+}
 #endif
+#include "Standalone.h"
+#include "WCB.h"
 struct Config{
+ int terminalMode=0, reducedFlash=-1;
+
  static bool debugFlag(const char* key,const char* section="Debug",const char* fallback="true"){
   char value[32]{};
   GetPrivateProfileStringA(section,key,fallback,value,sizeof value,".\\Data\\F4SE\\Plugins\\WastelandFireSupport.ini");
@@ -91,7 +99,7 @@ struct Config{
   Altitude=float(read("HeightMeters",Altitude,10,Maximum,"Camera"));Minimum=min(Minimum,Altitude);
   Ascent=float(read("TransitionTime",Ascent,.1,5,"Camera"));IntervalMax=max(IntervalMin,IntervalMax);}
  INTSET(Master,1,0,1);
- INTSET(DefaultSupport,0,0,1);
+ INTSET(DefaultSupport,0,0,2);
  INTSET(Remember,1,0,1);
  INTSET(Cinema,1,0,1);
  INTSET(Follow,1,0,1);
@@ -173,15 +181,22 @@ struct Progress{
  array<pair<U,double>,256> recent{};
  unsigned cursor{};
  void expire(double t){if(t-last>cfg.WindowSeconds)count=0;}
- bool kill(U id,double t){
-  expire(t);
+ bool firstDeath(U id,double t){
   if(!id)return false;
   for(auto& x:recent)if(x.first==id&&t-x.second<60)return false;
-  recent[cursor++%recent.size()]={id,t};last=t;
+  recent[cursor++%recent.size()]={id,t};
+  return true;
+ }
+ bool kill(U id,double t){
+  expire(t);
+  if(!firstDeath(id,t))return false;
+  last=t;
   if(++count>=cfg.Kills){charges=min(charges+1,cfg.MaxCharges);count=0;}
   return true;
  }
  bool available(double t)const{
+  if(standalone::local)return true;
+  if(ticket::linked())return t>=until;
   if(cfg.linked||(cfg.Enabled&&cfg.BypassKillRequirement&&cfg.BypassCooldown))return t>=until;
   return (charges>0||(cfg.Enabled&&cfg.BypassKillRequirement))&&(t>=until||(cfg.Enabled&&cfg.BypassCooldown));
  }
@@ -212,7 +227,7 @@ struct Spectator{
  float rayZ{};
  V returnFrom{};
  bool returning{};
- void begin(double t){*this={true,t,0,0,obs.eye.z};}
+ void begin(double t){*this={};active=true;start=t;rayZ=obs.eye.z;}
  float shake(double t)const{
   double dt=t-lastImpact;
   if(!active||!lastImpact||!cfg.EnableImpactShake||dt<0||dt>.22)return 0;
@@ -250,3 +265,4 @@ struct Barrage{
   hits+=int(hit);active=++index<cfg.Shells;if(active)center=plan.point(index).pos;next=t+randomFloat(cfg.IntervalMin,cfg.IntervalMax);
  }
 } strike;
+

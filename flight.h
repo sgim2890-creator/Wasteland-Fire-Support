@@ -1,11 +1,12 @@
 #pragma once
 #include <unordered_set>
-enum class Kind{Mortar,Strafe};
+enum class Kind{Mortar,Strafe,Gunship};
 struct Support{Kind kind;const char* icon;const char* title;const char* english;const char* help;};
 const vector<Support>& registry(){
  static const vector<Support> list{
   {Kind::Mortar,"◎","포격 지원","Artillery Strike","최대 8개 좌표에 순차 포격"},
-  {Kind::Strafe,"⋀","버티버드 편대 기총소사","Vertibird Strafing Run","지정한 직선 구역을 편대가 소사"}
+  {Kind::Strafe,"⋀","버티버드 편대 기총소사","Vertibird Strafing Run","지정한 직선 구역을 편대가 소사"},
+  {Kind::Gunship,"⊕","건십 화력 지원","RAVEN 01","33mm 기관포 직접 통제"}
  };
  return list;
 }

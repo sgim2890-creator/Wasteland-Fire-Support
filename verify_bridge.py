@@ -15,19 +15,19 @@ while pos<len(esp):
   records[fid]=esp[k+24:k+24+n];k+=24+n
  assert k==pos+size
  pos+=size
-assert len(records)==97 and b'Flight304.nif' in records[0x1000809]
-assert struct.unpack_from('<II',esp,34)==(len(records)+4,(max(records)&0xffffff)+1)
+assert len(records)==131 and b'Flight304.nif' in records[0x1000809]
+assert struct.unpack_from('<II',esp,34)==(len(records)+5,(max(records)&0xffffff)+1)
 for fid,body in records.items():
- if fid<0x1000810:continue
+ if fid<0x1000810 or fid>=0x1000900:continue
  name=body[6:].split(b'\0')[0].removeprefix(b'WFS301_')
- quest=records[0x1000807 if name.startswith(b'Rocket') else 0x1000805]
+ quest=records[0x100080b if name.startswith(b"G") and name!=b"Go" else 0x1000807 if name.startswith(b'Rocket') else 0x1000805]
  assert struct.pack('<H',len(name))+name+struct.pack('<BBHHI',1,1,0,65535,fid) in quest,name
 for fid,damage,radius in [(0x1000802,200,1000),(0x1000803,240,165)]:
  data=records[fid].split(b'DATA')[1][2:]
  assert len(data)==84 and struct.unpack_from('<3f',data,28)==(damage,0,radius)
 assert b'LS_VertibirdFlying.nif' in records[0x1000804]
 assert b'WFSWorld' in records[0x1000805]
-assert Path('WFS_Support.seq').read_bytes()==struct.pack('<III',0x1000801,0x1000805,0x1000807)
+assert Path('WFS_Support.seq').read_bytes()==struct.pack('<IIII',0x1000801,0x1000805,0x1000807,0x100080b)
 assert b'Rocket01Projectile.nif' in records[0x1000806]
 assert records[0x1000808].endswith(b'DATA'+struct.pack('<H',84)+bytes(84))
 assert pos==len(esp)
@@ -102,5 +102,5 @@ assert simulate(sites)==0
 assert simulate(sites,1)==1
 folder=Path('MCM/Config/WastelandFireSupport')
 ids=[x['id'].split(':')[0] for x in json.loads((folder/'config.json').read_text(encoding='utf8'))['content'] if 'id'in x]
-assert len(ids)==58 and ids==[x.split('=')[0] for x in (folder/'settings.ini').read_text().splitlines() if '=' in x]
-print('PASS light plugin records, PEX decode and mock timer, ownership, construction, removal, disabled/deleted, 58 MCM fields')
+assert len(set(ids))==len(ids)==163 and sorted(ids)==sorted(x.split('=')[0] for x in (folder/'settings.ini').read_text().splitlines() if '=' in x)
+print('PASS light plugin records, PEX decode and mock timer, ownership, construction, removal, disabled/deleted, 163 MCM fields')

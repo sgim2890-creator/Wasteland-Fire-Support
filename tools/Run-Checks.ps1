@@ -1,6 +1,10 @@
-# Keep the original verification entry point and run the current fixtures.
-[CmdletBinding()]
-param([string]$BuildDir = "build")
-$ErrorActionPreference = "Stop"
-ctest --test-dir $BuildDir -C Release --output-on-failure
-if ($LASTEXITCODE) { exit $LASTEXITCODE }
+﻿$ErrorActionPreference = "Stop"
+Push-Location (Join-Path $PSScriptRoot "..")
+try {
+    ctest --test-dir build -C Release --output-on-failure
+    if ($LASTEXITCODE) { throw "Native checks failed" }
+    foreach ($test in Get-ChildItem -Filter "*test.cjs") {
+        node $test.FullName
+        if ($LASTEXITCODE) { throw $test.Name }
+    }
+} finally { Pop-Location }

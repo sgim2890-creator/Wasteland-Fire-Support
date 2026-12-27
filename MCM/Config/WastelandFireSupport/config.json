@@ -1,22 +1,461 @@
 {
   "modName": "WastelandFireSupport",
-  "displayName": "Wasteland Fire Support",
+  "displayName": "Wasteland Fire Support · 독립판",
   "minMcmVersion": 2,
   "pluginRequirements": [],
   "content": [
+    {
+      "type": "section",
+      "text": "독립 화력 지원"
+    },
+    {
+      "id": "iCallMode:Support",
+      "text": "호출 방식",
+      "type": "dropdown",
+      "help": "자유 호출은 제한이 없습니다. 점수 소비는 잔액을 차감하고, 호출권은 지원별로 따로 적립합니다. WCB 연동은 WCB가 입력과 점수를 담당합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "자유 호출",
+          "재사용 대기시간",
+          "독립 점수 소비",
+          "스코어스트릭 호출권",
+          "점수 소비 + 재사용 대기시간",
+          "기존 WCB 연동"
+        ]
+      }
+    },
+    {
+      "id": "iMaster:Support",
+      "text": "지원사용",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iRequest:Support",
+      "text": "지원 요청",
+      "type": "dropdown",
+      "help": "중복 시 네 키가 기본값으로 돌아갑니다. 게임이나 다른 모드의 기존 단축키와 겹치지 않게 선택하세요.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "H",
+          "R",
+          "Y",
+          "Enter",
+          "B",
+          "C",
+          "F",
+          "G",
+          "J",
+          "K",
+          "L",
+          "M",
+          "N",
+          "P",
+          "T",
+          "U",
+          "V",
+          "X",
+          "Z",
+          "F2",
+          "F3",
+          "F4",
+          "F6",
+          "F8",
+          "F10",
+          "F11"
+        ]
+      }
+    },
+    {
+      "id": "iDefaultSupport:Support",
+      "text": "기본지원",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "포격",
+          "버티버드",
+          "건십"
+        ]
+      }
+    },
+    {
+      "id": "iRemember:Support",
+      "text": "마지막선택기억",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iHoldMs:Support",
+      "text": "길게 누르기 시간 (밀리초)",
+      "type": "slider",
+      "help": "누른 채 휠을 돌리면 즉시 펼칩니다. 짧게 눌렀다 놓으면 현재 선택을 호출합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 100,
+        "max": 1500,
+        "step": 10
+      }
+    },
+    {
+      "id": "iPDA:Support",
+      "text": "PDA 호출 애니메이션",
+      "type": "dropdown",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iControlsAudio:Support",
+      "text": "PDA 조작 및 지원 선택 효과음",
+      "type": "dropdown",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iFollow:Support",
+      "text": "포탄 추적 카메라",
+      "type": "dropdown",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSMovie:Support",
+      "text": "건십 컷신",
+      "type": "dropdown",
+      "help": "시네마틱 설정. 기본값 항상 재생. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "항상 재생",
+          "저장별 첫 회",
+          "생략"
+        ]
+      }
+    },
+    {
+      "id": "iVoiceOn:Support",
+      "text": "한국어 무전",
+      "type": "dropdown",
+      "help": "임무 종료 후 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iRadio:Support",
+      "text": "무전 음량 (%)",
+      "type": "slider",
+      "help": "",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "처치 점수"
+    },
+    {
+      "id": "iScoreEnabled:Support",
+      "text": "점수 획득",
+      "type": "dropdown",
+      "help": "끄면 새 점수를 얻지 않습니다. 이미 보유한 점수와 호출권은 유지됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iKillPoints:Support",
+      "text": "적 처치 기본 점수",
+      "type": "slider",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 5000,
+        "step": 5
+      }
+    },
+    {
+      "id": "iHeadBonus:Support",
+      "text": "인간형 적 헤드샷 추가 점수",
+      "type": "slider",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 5000,
+        "step": 5
+      }
+    },
+    {
+      "id": "iLegendBonus:Support",
+      "text": "전설 적 추가 점수",
+      "type": "slider",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 5000,
+        "step": 5
+      }
+    },
+    {
+      "id": "iScorePopup:Support",
+      "text": "처치 점수 팝업",
+      "type": "dropdown",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "야포 포격 호출 조건"
+    },
+    {
+      "id": "iArtCost:Support",
+      "text": "요구 점수",
+      "type": "slider",
+      "help": "점수 소비량 또는 호출권 한 장에 필요한 점수입니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 50000,
+        "step": 1
+      }
+    },
+    {
+      "id": "iArtDelay:Support",
+      "text": "재사용 대기시간 (초)",
+      "type": "slider",
+      "help": "대기시간 방식과 혼합 방식에서만 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 3600,
+        "step": 1
+      }
+    },
+    {
+      "id": "iArtLimit:Support",
+      "text": "최대 호출권",
+      "type": "slider",
+      "help": "한도를 낮추면 초과분이 사라집니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 99,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "버티버드 기총소사 호출 조건"
+    },
+    {
+      "id": "iAirCost:Support",
+      "text": "요구 점수",
+      "type": "slider",
+      "help": "점수 소비량 또는 호출권 한 장에 필요한 점수입니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 50000,
+        "step": 1
+      }
+    },
+    {
+      "id": "iAirDelay:Support",
+      "text": "재사용 대기시간 (초)",
+      "type": "slider",
+      "help": "대기시간 방식과 혼합 방식에서만 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 3600,
+        "step": 1
+      }
+    },
+    {
+      "id": "iAirLimit:Support",
+      "text": "최대 호출권",
+      "type": "slider",
+      "help": "한도를 낮추면 초과분이 사라집니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 99,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "건십 지원 호출 조건"
+    },
+    {
+      "id": "iGunCost:Support",
+      "text": "요구 점수",
+      "type": "slider",
+      "help": "점수 소비량 또는 호출권 한 장에 필요한 점수입니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 50000,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGunDelay:Support",
+      "text": "재사용 대기시간 (초)",
+      "type": "slider",
+      "help": "대기시간 방식과 혼합 방식에서만 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 3600,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGunLimit:Support",
+      "text": "최대 호출권",
+      "type": "slider",
+      "help": "한도를 낮추면 초과분이 사라집니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 99,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "화력 지원 HUD"
+    },
+    {
+      "id": "iSupportHUD:Support",
+      "text": "상시 표시",
+      "type": "dropdown",
+      "help": "꺼도 선택하는 동안에는 표시됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iHudX:Support",
+      "text": "가로 위치 (%)",
+      "type": "slider",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iHudY:Support",
+      "text": "세로 위치 (%)",
+      "type": "slider",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iHudSize:Support",
+      "text": "배율 (%)",
+      "type": "slider",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 50,
+        "max": 180,
+        "step": 1
+      }
+    },
+    {
+      "id": "iHudOpacity:Support",
+      "text": "불투명도 (%)",
+      "type": "slider",
+      "help": "임무가 끝난 뒤 적용됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 10,
+        "max": 100,
+        "step": 1
+      }
+    },
     {
       "type": "section",
       "text": "포격 지원"
     },
     {
       "id": "iMode:Support",
-      "text": "지원 조건",
+      "text": "정착지 포대 추가 조건",
       "type": "dropdown",
-      "help": "연동 모드는 소유 정착지에 미닛맨 포대가 하나 이상 필요합니다. 변경은 진행 중인 임무 종료 후 적용됩니다.",
+      "help": "연동을 선택하면 야포와 기총소사는 소유 정착지의 미닛맨 포대가 필요합니다.",
       "valueOptions": {
         "sourceType": "ModSettingInt",
         "options": [
-          "무제한",
+          "사용 안 함",
           "미닛맨 포대 연동"
         ]
       }
@@ -59,7 +498,7 @@
     },
     {
       "id": "iCooldown:Support",
-      "text": "재사용 대기시간 (초)",
+      "text": "WCB 연동 시 포격 및 기총소사 대기 (초)",
       "type": "slider",
       "help": "",
       "valueOptions": {
@@ -110,18 +549,6 @@
       }
     },
     {
-      "id": "iRadio:Support",
-      "text": "한국어 음성 음량",
-      "type": "slider",
-      "help": "",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "min": 0,
-        "max": 100,
-        "step": 1
-      }
-    },
-    {
       "id": "iFx:Support",
       "text": "WFS 효과음 음량 (%)",
       "type": "slider",
@@ -136,43 +563,6 @@
     {
       "type": "section",
       "text": "단축키 · End 긴급 복구 고정"
-    },
-    {
-      "id": "iRequest:Support",
-      "text": "지원 요청",
-      "type": "dropdown",
-      "help": "중복 시 네 키가 기본값으로 돌아갑니다. 게임이나 다른 모드의 기존 단축키와 겹치지 않게 선택하세요.",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "options": [
-          "H",
-          "R",
-          "Y",
-          "Enter",
-          "B",
-          "C",
-          "F",
-          "G",
-          "J",
-          "K",
-          "L",
-          "M",
-          "N",
-          "P",
-          "T",
-          "U",
-          "V",
-          "X",
-          "Z",
-          "F2",
-          "F3",
-          "F4",
-          "F6",
-          "F8",
-          "F10",
-          "F11"
-        ]
-      }
     },
     {
       "id": "iScan:Support",
@@ -290,45 +680,6 @@
       "text": "일반"
     },
     {
-      "id": "iMaster:Support",
-      "text": "지원사용",
-      "type": "dropdown",
-      "help": "다음 호출부터 적용",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "options": [
-          "끄기",
-          "켜기"
-        ]
-      }
-    },
-    {
-      "id": "iDefaultSupport:Support",
-      "text": "기본지원",
-      "type": "dropdown",
-      "help": "다음 호출부터 적용",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "options": [
-          "포격",
-          "버티버드"
-        ]
-      }
-    },
-    {
-      "id": "iRemember:Support",
-      "text": "마지막선택기억",
-      "type": "dropdown",
-      "help": "다음 호출부터 적용",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "options": [
-          "끄기",
-          "켜기"
-        ]
-      }
-    },
-    {
       "type": "section",
       "text": "카메라"
     },
@@ -348,19 +699,6 @@
     {
       "type": "section",
       "text": "포격"
-    },
-    {
-      "id": "iFollow:Support",
-      "text": "첫포탄추적",
-      "type": "dropdown",
-      "help": "다음 호출부터 적용",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "options": [
-          "끄기",
-          "켜기"
-        ]
-      }
     },
     {
       "id": "iOverview:Support",
@@ -534,7 +872,7 @@
     },
     {
       "id": "iQuality:Support",
-      "text": "기관포 효과 품질",
+      "text": "효과 품질 (Alpha2 미사용)",
       "type": "dropdown",
       "help": "다음 호출부터 적용",
       "valueOptions": {
@@ -549,7 +887,7 @@
     },
     {
       "id": "iTracers:Support",
-      "text": "예광탄 수 (현재 HUD 미적용)",
+      "text": "예광탄 수 (Alpha2 미사용)",
       "type": "slider",
       "help": "다음 호출부터 적용",
       "valueOptions": {
@@ -561,7 +899,7 @@
     },
     {
       "id": "iDust:Support",
-      "text": "지면 효과 (현재 HUD 미적용)",
+      "text": "지면 효과 (Alpha2 미사용)",
       "type": "slider",
       "help": "다음 호출부터 적용",
       "valueOptions": {
@@ -620,19 +958,6 @@
     {
       "type": "section",
       "text": "연출 및 무전 세부 설정"
-    },
-    {
-      "id": "iVoiceOn:Support",
-      "text": "한국어 무전 사용",
-      "type": "dropdown",
-      "help": "임무 종료 후 적용",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "options": [
-          "끄기",
-          "켜기"
-        ]
-      }
     },
     {
       "id": "iSubtitles:Support",
@@ -879,6 +1204,1075 @@
         "min": 0,
         "max": 100,
         "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "건십 • 일반"
+    },
+    {
+      "id": "iGSEnable:Support",
+      "text": "건십 사용",
+      "type": "dropdown",
+      "help": "건십 사용 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSDuration:Support",
+      "text": "통제 시간 (초)",
+      "type": "slider",
+      "help": "통제 시간 (초) 설정. 기본값 90 (30~300). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 30,
+        "max": 300,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSEndless:Support",
+      "text": "무제한 통제 시간",
+      "type": "dropdown",
+      "help": "시간 제한만 해제합니다. 탄약 고갈과 수동 종료, 안전 복귀는 유지됩니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSWarn:Support",
+      "text": "종료 경고 (초, 0 해제)",
+      "type": "slider",
+      "help": "종료 경고 (초, 0 해제) 설정. 기본값 10 (0~30). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 30,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSProfile:Support",
+      "text": "성능 계측과 거리 기록",
+      "type": "dropdown",
+      "help": "WastelandFireSupport.log에 구간별 CPU, 타이머 간격, 메모리, 거리와 거부 원인을 기록합니다. 기본은 끄기입니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSScenario:Support",
+      "text": "계측 구간 이름",
+      "type": "dropdown",
+      "help": "계측 구간 이름 설정. 기본값 대기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "대기",
+          "정지",
+          "고속 이동",
+          "광역",
+          "정밀",
+          "연사",
+          "적 10",
+          "적 30",
+          "도심",
+          "반복 호출"
+        ]
+      }
+    },
+    {
+      "id": "iGSCooldown:Support",
+      "text": "WCB 연동 시 건십 대기 (초)",
+      "type": "slider",
+      "help": "호출 대기 (초) 설정. 기본값 120 (0~3600). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 3600,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSSkip:Support",
+      "text": "영상 생략 키",
+      "type": "dropdown",
+      "help": "영상 생략 키 설정. 기본값 Space. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "Space",
+          "Tab",
+          "Backspace"
+        ]
+      }
+    },
+    {
+      "id": "iGSTail:Support",
+      "text": "생략 후 영상 소리 유지",
+      "type": "dropdown",
+      "help": "생략 후 영상 소리 유지 설정. 기본값 끄기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSSpeed:Support",
+      "text": "게임 시간 배율 (%)",
+      "type": "slider",
+      "help": "게임 시간 배율 (%) 설정. 기본값 100 (10~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 10,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSShield:Support",
+      "text": "지상 플레이어 보호",
+      "type": "dropdown",
+      "help": "지상 플레이어 보호 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSDanger:Support",
+      "text": "체력 자동 복귀 (%, 0 해제)",
+      "type": "slider",
+      "help": "체력 자동 복귀 (%, 0 해제) 설정. 기본값 15 (0~60). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 60,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSDebug:Support",
+      "text": "상세 로그",
+      "type": "dropdown",
+      "help": "상세 로그 설정. 기본값 끄기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSReset:Support",
+      "text": "건십 기본값 강제 적용",
+      "type": "dropdown",
+      "help": "켜 두면 저장된 건십 설정을 무시합니다. 끄면 사용자가 지정한 값으로 돌아갑니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSRecover:Support",
+      "text": "건십 강제 복구 및 잠금",
+      "type": "dropdown",
+      "help": "메뉴를 닫으면 세션을 중단하고 건십 호출을 잠급니다. 다시 사용하려면 끄세요.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "건십 • 관측 카메라"
+    },
+    {
+      "id": "iGSRange:Support",
+      "text": "관측 중심 반경 (m)",
+      "type": "slider",
+      "help": "지상 플레이어 기준 관측 상한입니다. 미부착 지형은 관측만 가능하며 사격 거리는 충돌 검사로 별도 결정합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 100,
+        "max": 1500,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSPan:Support",
+      "text": "관측 이동 속도 (m/s)",
+      "type": "slider",
+      "help": "관측 이동 속도 (m/s) 설정. 기본값 38 (5~120). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 5,
+        "max": 120,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSBoost:Support",
+      "text": "고속 이동 배수",
+      "type": "slider",
+      "help": "고속 이동 배수 설정. 기본값 3 (2~6). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 2,
+        "max": 6,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSMoveSet:Support",
+      "text": "이동 키",
+      "type": "dropdown",
+      "help": "이동 키 설정. 기본값 WASD. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "WASD",
+          "방향키",
+          "IJKL"
+        ]
+      }
+    },
+    {
+      "id": "iGSFastKey:Support",
+      "text": "고속 이동 키",
+      "type": "dropdown",
+      "help": "고속 이동 키 설정. 기본값 Shift. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "Shift",
+          "Ctrl"
+        ]
+      }
+    },
+    {
+      "id": "iGSHomeKey:Support",
+      "text": "플레이어 복귀 키",
+      "type": "dropdown",
+      "help": "플레이어 복귀 키 설정. 기본값 Space. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "Space",
+          "Home",
+          "Backspace"
+        ]
+      }
+    },
+    {
+      "id": "iGSNextKey:Support",
+      "text": "다음 집단 키",
+      "type": "dropdown",
+      "help": "다음 집단 키 설정. 기본값 Tab. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "Tab",
+          "Page Down",
+          "P"
+        ]
+      }
+    },
+    {
+      "id": "iGSEdge:Support",
+      "text": "가상 포인터 가장자리 이동",
+      "type": "dropdown",
+      "help": "마우스 이동 누적이 가상 화면 가장자리 85%를 넘으면 이동합니다. 반대 방향 이동이나 복귀 키로 해제합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSAutoOrbit:Support",
+      "text": "자동 선회",
+      "type": "dropdown",
+      "help": "자동 선회 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSWide:Support",
+      "text": "광각 기준 FOV (도)",
+      "type": "slider",
+      "help": "광각 기준 FOV (도) 설정. 기본값 95 (75~110). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 75,
+        "max": 110,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSCluster:Support",
+      "text": "저배율 집단 표시",
+      "type": "dropdown",
+      "help": "저배율 집단 표시 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSHeight:Support",
+      "text": "가상 고도 (m)",
+      "type": "slider",
+      "help": "가상 고도 (m) 설정. 기본값 180 (60~300). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 60,
+        "max": 300,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSRadius:Support",
+      "text": "선회 반경 (m)",
+      "type": "slider",
+      "help": "선회 반경 (m) 설정. 기본값 120 (30~200). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 30,
+        "max": 200,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSOrbit:Support",
+      "text": "선회 속도 (도/초, 음수는 역방향)",
+      "type": "slider",
+      "help": "선회 속도 (도/초, 음수는 역방향) 설정. 기본값 2 (-8~8). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": -8,
+        "max": 8,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSSensitivity:Support",
+      "text": "조준 감도 (%)",
+      "type": "slider",
+      "help": "조준 감도 (%) 설정. 기본값 100 (10~300). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 10,
+        "max": 300,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSZoomStep:Support",
+      "text": "확대 단위 (%)",
+      "type": "slider",
+      "help": "확대 단위 (%) 설정. 기본값 20 (5~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 5,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSMaxZoom:Support",
+      "text": "최대 배율",
+      "type": "slider",
+      "help": "최대 배율 설정. 기본값 12 (2~12). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 2,
+        "max": 12,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSEase:Support",
+      "text": "관성 (ms)",
+      "type": "slider",
+      "help": "관성 (ms) 설정. 기본값 110 (20~500). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 20,
+        "max": 500,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSVibration:Support",
+      "text": "진동 강도",
+      "type": "slider",
+      "help": "진동 강도 설정. 기본값 12 (0~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSRecoil:Support",
+      "text": "반동 강도",
+      "type": "slider",
+      "help": "반동 강도 설정. 기본값 25 (0~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "건십 • 33mm 기관포"
+    },
+    {
+      "id": "iGSDamage:Support",
+      "text": "기본 피해",
+      "type": "slider",
+      "help": "기본 피해 설정. 기본값 120 (0~800). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 800,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSBlast:Support",
+      "text": "폭발 반경 (0.1m)",
+      "type": "slider",
+      "help": "폭발 반경 (0.1m) 설정. 기본값 25 (5~60). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 5,
+        "max": 60,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSRate:Support",
+      "text": "초당 발사 수",
+      "type": "slider",
+      "help": "초당 발사 수 설정. 기본값 5 (1~10). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 10,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSDelay:Support",
+      "text": "착탄 지연 (ms)",
+      "type": "slider",
+      "help": "착탄 지연 (ms) 설정. 기본값 300 (200~400). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 200,
+        "max": 400,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSAmmo:Support",
+      "text": "탄약 수",
+      "type": "slider",
+      "help": "탄약 수 설정. 기본값 180 (1~600). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 600,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSInfinite:Support",
+      "text": "무한 탄약",
+      "type": "dropdown",
+      "help": "무한 탄약 설정. 기본값 끄기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSHeat:Support",
+      "text": "과열 사용",
+      "type": "dropdown",
+      "help": "과열 사용 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSBurst:Support",
+      "text": "과열까지 연사 (초)",
+      "type": "slider",
+      "help": "과열까지 연사 (초) 설정. 기본값 6 (1~20). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 20,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSCool:Support",
+      "text": "냉각 시간 (초)",
+      "type": "slider",
+      "help": "냉각 시간 (초) 설정. 기본값 3 (1~15). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 15,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSMargin:Support",
+      "text": "보호 여유 (0.1m)",
+      "type": "slider",
+      "help": "보호 여유 (0.1m) 설정. 기본값 3 (0~30). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 30,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSFriends:Support",
+      "text": "동료·우호·중립 보호",
+      "type": "dropdown",
+      "help": "동료·우호·중립 보호 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSSelf:Support",
+      "text": "플레이어 착탄 보호",
+      "type": "dropdown",
+      "help": "플레이어 착탄 보호 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSCredit:Support",
+      "text": "플레이어 처치 귀속",
+      "type": "dropdown",
+      "help": "플레이어 처치 귀속 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "건십 • 영상과 HUD"
+    },
+    {
+      "id": "iGSVision:Support",
+      "text": "초기 영상",
+      "type": "dropdown",
+      "help": "초기 영상 설정. 기본값 WHITE HOT. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "WHITE HOT",
+          "NIGHT VISION",
+          "STANDARD",
+          "MINIMAL"
+        ]
+      }
+    },
+    {
+      "id": "iGSVisionKey:Support",
+      "text": "영상 전환 키",
+      "type": "dropdown",
+      "help": "영상 전환 키 설정. 기본값 V. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "V",
+          "J",
+          "K",
+          "L"
+        ]
+      }
+    },
+    {
+      "id": "iGSTrackKey:Support",
+      "text": "마커 전환 키",
+      "type": "dropdown",
+      "help": "마커 전환 키 설정. 기본값 T. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "T",
+          "B",
+          "N",
+          "M"
+        ]
+      }
+    },
+    {
+      "id": "iGSScan:Support",
+      "text": "적 표시",
+      "type": "dropdown",
+      "help": "적 표시 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSOcclusion:Support",
+      "text": "장애물 뒤 표적 숨김",
+      "type": "dropdown",
+      "help": "장애물 뒤 표적 숨김 설정. 기본값 끄기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSLight:Support",
+      "text": "흑백 밝기",
+      "type": "dropdown",
+      "help": "흑백 밝기 설정. 기본값 기본. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "낮게",
+          "기본",
+          "높게"
+        ]
+      }
+    },
+    {
+      "id": "iGSContrast:Support",
+      "text": "흑백 대비",
+      "type": "dropdown",
+      "help": "흑백 대비 설정. 기본값 기본. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "낮게",
+          "기본",
+          "높게"
+        ]
+      }
+    },
+    {
+      "id": "iGSAllies:Support",
+      "text": "동료 표시",
+      "type": "dropdown",
+      "help": "동료 표시 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSDistance:Support",
+      "text": "탐지 거리 (m)",
+      "type": "slider",
+      "help": "탐지 거리 (m) 설정. 기본값 500 (20~1500). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 20,
+        "max": 1500,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSScale:Support",
+      "text": "HUD 크기 (%)",
+      "type": "slider",
+      "help": "HUD 크기 (%) 설정. 기본값 100 (60~140). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 60,
+        "max": 140,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSAlpha:Support",
+      "text": "HUD 불투명도 (%)",
+      "type": "slider",
+      "help": "HUD 불투명도 (%) 설정. 기본값 95 (30~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 30,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSLines:Support",
+      "text": "주사선",
+      "type": "slider",
+      "help": "주사선 설정. 기본값 14 (0~50). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 50,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSNoise:Support",
+      "text": "화면 잡음",
+      "type": "slider",
+      "help": "화면 잡음 설정. 기본값 10 (0~40). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 40,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSReticle:Support",
+      "text": "조준선",
+      "type": "dropdown",
+      "help": "조준선 설정. 기본값 원형. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "원형",
+          "십자선"
+        ]
+      }
+    },
+    {
+      "id": "iGSEnglish:Support",
+      "text": "영문 상태 표시",
+      "type": "dropdown",
+      "help": "영문 상태 표시 설정. 기본값 끄기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "type": "section",
+      "text": "건십 • 적 증원"
+    },
+    {
+      "id": "iGSMode:Support",
+      "text": "생성 방식",
+      "type": "dropdown",
+      "help": "테스트 세이브 전용. 보충은 기존 적을 차감합니다. 연속도 누적 상한을 지킵니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "비활성",
+          "부족 인원 보충",
+          "고정",
+          "무작위",
+          "연속"
+        ]
+      }
+    },
+    {
+      "id": "iGSFaction:Support",
+      "text": "증원 세력",
+      "type": "dropdown",
+      "help": "증원 세력 설정. 기본값 레이더. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "레이더",
+          "거너",
+          "슈퍼 뮤턴트",
+          "신스",
+          "페럴 구울",
+          "로봇",
+          "분대 무작위",
+          "주변 적 자동 판별"
+        ]
+      }
+    },
+    {
+      "id": "iGSAdaptive:Support",
+      "text": "주변 교전 규모에 따라 증원 간격 조절",
+      "type": "dropdown",
+      "help": "주변 교전 규모에 따라 증원 간격 조절 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSTotal:Support",
+      "text": "누적 생성 상한",
+      "type": "slider",
+      "help": "누적 생성 상한 설정. 기본값 30 (1~60). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 60,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSGroup:Support",
+      "text": "분대 인원",
+      "type": "slider",
+      "help": "분대 인원 설정. 기본값 10 (1~15). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 15,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSSpacing:Support",
+      "text": "대형 간격 (0.1m)",
+      "type": "slider",
+      "help": "대형 간격 (0.1m) 설정. 기본값 22 (18~45). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 18,
+        "max": 45,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSInterval:Support",
+      "text": "분대 간격 (초)",
+      "type": "slider",
+      "help": "분대 간격 (초) 설정. 기본값 12 (4~60). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 4,
+        "max": 60,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSCap:Support",
+      "text": "동시 생존 상한",
+      "type": "slider",
+      "help": "동시 생존 상한 설정. 기본값 20 (1~30). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 1,
+        "max": 30,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSNear:Support",
+      "text": "최소 거리 (m)",
+      "type": "slider",
+      "help": "최소 거리 (m) 설정. 기본값 150 (60~200). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 60,
+        "max": 200,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSFar:Support",
+      "text": "최대 거리 (m)",
+      "type": "slider",
+      "help": "최대 거리 (m) 설정. 기본값 250 (80~300). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 80,
+        "max": 300,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSKeep:Support",
+      "text": "생존자 유지",
+      "type": "dropdown",
+      "help": "생존자 유지 설정. 기본값 켜기. 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
+      "id": "iGSLootTime:Support",
+      "text": "사망 후 정리 유예 (초)",
+      "type": "slider",
+      "help": "사망 후 정리 유예 (초) 설정. 기본값 180 (30~900). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 30,
+        "max": 900,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "건십 • 음향"
+    },
+    {
+      "id": "iGSVoice:Support",
+      "text": "컷신 전체 음량 (%)",
+      "type": "slider",
+      "help": "컷신 전체 음량 (%) 설정. 기본값 100 (0~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSEngine:Support",
+      "text": "엔진 음량 (%)",
+      "type": "slider",
+      "help": "엔진 음량 (%) 설정. 기본값 35 (0~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSGun:Support",
+      "text": "발사 음량 (%)",
+      "type": "slider",
+      "help": "발사 음량 (%) 설정. 기본값 75 (0~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "id": "iGSAlert:Support",
+      "text": "경고 음량 (%)",
+      "type": "slider",
+      "help": "경고 음량 (%) 설정. 기본값 65 (0~100). 다음 호출부터 적용합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    },
+    {
+      "type": "section",
+      "text": "전술 단말기 · v5.0"
+    },
+    {
+      "id": "iTerminalMode:Terminal",
+      "type": "dropdown",
+      "text": "호출 방식",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "INI / 자동",
+          "전용 단말기 · 1인칭",
+          "신호 전환",
+          "기존 즉시 호출"
+        ]
+      }
+    },
+    {
+      "id": "iReducedFlash:Terminal",
+      "type": "dropdown",
+      "text": "섬광 줄이기",
+      "help": "다음 호출부터 적용",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "기본",
+          "저자극"
+        ]
       }
     }
   ]

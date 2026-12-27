@@ -1,3 +1,25 @@
+# v5.0.0 — Tactical Terminal Update
+
+
+
+- Call while moving with first-person PDA animation, weapon holster/draw transitions, LCD feedback, new control sounds and Korean radio.
+- Hold H, scroll and release. Standalone HUD, score popups, kill bonuses, per-support tickets and persistent cooldowns work without WCB. Free calls are the default. Korean MCM offers six policies including optional WCB.
+- Direct artillery and Vertibird runs, or enter a gunship with a cinematic, multiple optics, a 33 mm cannon and reinforcements.
+- Improved camera and time restoration, input ownership, duplicate charge protection and audio caching. Artillery approval skips the omitted loading sound.
+
+See [installation requirements](README.md). Back up saves and settings. Replace the old installation, enable all three WFS plugins and test on a copied save. Legacy WCB takes over support input and scoring.
+
+## 주요 변경
+
+- 이동 중 양손으로 전술 PDA를 조작합니다. 무기 수납과 복귀, 액정, 조작음과 한국어 무전이 연결됩니다.
+- H를 누른 채 휠로 선택하고 놓아 호출합니다. WCB 없이 독립 HUD와 점수 팝업, 처치 보너스, 지원별 호출권과 대기시간 저장을 이용할 수 있습니다. 기본 자유 호출을 포함해 한국어 MCM에서 여섯 방식을 선택합니다.
+- 야포와 편대 기총소사에 건십 진입 영상, 시야 전환, 33mm 기관포와 증원군을 더했습니다.
+- 카메라와 시간 복구, 입력 중복 방지, 호출권 차감과 음원 캐싱을 개선했습니다. 별도 장전음 없이 야포 승인이 진행됩니다.
+
+세이브와 설정을 백업하고 구버전을 교체한 뒤 WFS 플러그인 3개를 켜세요. 세이브 복사본으로 먼저 확인하세요. 구형 WCB 동시 사용 시 입력과 점수는 WCB가 관리합니다.
+
+[English](https://github.com/sgim2890-creator/Wasteland-Fire-Support/blob/main/README.md) · [한국어](https://github.com/sgim2890-creator/Wasteland-Fire-Support/blob/main/README_KO.md)
+
 # Wasteland Fire Support v3.5.2 Classic
 
 ## v0.2.0 Stable 이후
