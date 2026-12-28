@@ -2,14 +2,14 @@
 #include <atomic>
 namespace standalone {
 struct Options {
- int mode=0,score=1,basePoints=100,head=50,legend=150,hold=250,popup=1,hud=1,x=97,y=55,scale=100,opacity=94,pda=1,sound=1;
+ int mode=0,score=0,basePoints=100,head=50,legend=150,hold=250,popup=1,hud=1,x=97,y=55,scale=100,opacity=94,pda=1,sound=1,bypass=0;
  int cost[3]{500,900,2200},delay[3]{30,60,120},limit[3]{1,1,1};
  void set(const char* k,double v){
 #define OPTION(key,field,lo,hi) if(!_stricmp(k,"i" #key)){field=int(std::clamp(v,double(lo),double(hi)));return;}
   OPTION(CallMode,mode,0,5) OPTION(ScoreEnabled,score,0,1) OPTION(KillPoints,basePoints,0,5000)
   OPTION(HeadBonus,head,0,5000) OPTION(LegendBonus,legend,0,5000) OPTION(HoldMs,hold,100,1500)
   OPTION(ScorePopup,popup,0,1) OPTION(SupportHUD,hud,0,1) OPTION(HudX,x,0,100) OPTION(HudY,y,0,100)
-  OPTION(HudSize,scale,50,180) OPTION(HudOpacity,opacity,10,100) OPTION(PDA,pda,0,1) OPTION(ControlsAudio,sound,0,1)
+  OPTION(HudSize,scale,50,180) OPTION(HudOpacity,opacity,10,100) OPTION(PDA,pda,0,1) OPTION(BypassPDA,bypass,0,1) OPTION(ControlsAudio,sound,0,1)
   OPTION(ArtCost,cost[0],1,50000) OPTION(AirCost,cost[1],1,50000) OPTION(GunCost,cost[2],1,50000)
   OPTION(ArtDelay,delay[0],0,3600) OPTION(AirDelay,delay[1],0,3600) OPTION(GunDelay,delay[2],0,3600)
   OPTION(ArtLimit,limit[0],1,99) OPTION(AirLimit,limit[1],1,99) OPTION(GunLimit,limit[2],1,99)
@@ -29,12 +29,17 @@ struct Bank {
  U serial{},kind{};
  uint64_t token{},sequence{};
  bool spent{};
+ int policy()const{
+  // Keep cooldown independent. Legacy policy 5 migrates in settings.
+  if(!opt.score)return opt.mode==1||opt.mode==4?1:0;
+  return opt.mode==3?3:opt.mode==1||opt.mode==4?4:2;
+ }
  bool timed()const{return opt.mode==1||opt.mode==4;}
- bool purchase()const{return opt.mode==2||opt.mode==4;}
+ bool purchase()const{return policy()==2||policy()==4;}
  int wait(int i,double t)const{return timed()?int(ceil(std::max(0.,until[i]-t))):0;}
  bool can(int i,double t)const{
   if(i<0||i>2||wait(i,t))return false;
-  return purchase()?data.points>=opt.cost[i]:opt.mode!=3||data.charges[i]>0;
+  return purchase()?data.points>=opt.cost[i]:policy()!=3||data.charges[i]>0;
  }
  U mask(double t)const{return U(can(0,t))|U(can(1,t))*2|U(can(2,t))*4;}
  void normalize(){
@@ -45,10 +50,10 @@ struct Bank {
   }
  }
  void award(bool head,bool legendary,double t){
-  if(!opt.score||opt.mode==5)return;
+  if(!opt.score)return;
   int n=opt.basePoints+head*opt.head+legendary*opt.legend;
   if(!n)return;
-  if(opt.mode==3){
+  if(policy()==3){
    for(int i=0;i<3;i++){
     if(data.charges[i]>=opt.limit[i])continue;
     int sum=data.earned[i]+n;
@@ -66,16 +71,16 @@ struct Bank {
   if(!op)return 8|mask(t);
   if(op==1){
    if(token||!can(i,t))return 0;
-   spent=false;kind=i;return token=++sequence;
+   spent=false;kind=i;if(!++sequence)++sequence;return token=sequence;
   }
   if(!id||id!=token||i!=kind)return 0;
   if(op==3){token=0;spent=false;return 1;}
-  if(op==6||op==8||op==9||op==12)return 1;
+  if(op==6)return 1;
   if(op!=2)return 0;
   if(spent)return 1;
   if(!can(i,t))return 0;
   if(purchase())data.points-=opt.cost[i];
-  if(opt.mode==3)--data.charges[i];
+  if(policy()==3)--data.charges[i];
   if(timed())until[i]=t+opt.delay[i];
   spent=true;return 1;
  }

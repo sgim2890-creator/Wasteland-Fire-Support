@@ -1,4 +1,4 @@
-﻿"""Rebuild the MO2 archive with verified media from the official installation."""
+"""Rebuild the MO2 archive with verified media from the official installation."""
 from pathlib import Path
 import argparse, hashlib, json, shutil, subprocess, sys, zipfile, uuid
 s=Path(__file__).resolve().parent
@@ -32,7 +32,7 @@ files['Sound/FX/WastelandFireSupport/Audio.txt']=(s/'Audio.txt').read_bytes()
 for name in 'index.html terminal.html support.html adjust.js film.js gunhud.js terminal.js'.split():
     files['PrismaUI_F4/views/WastelandFireSupport/'+name]=(s/name).read_bytes()
 if len(files)!=372 or len(set(map(str.lower,files)))!=372: raise ValueError('Unexpected file set')
-z=out/'Wasteland-Fire-Support-v5.0.0.zip'
+z=out/'Wasteland-Fire-Support-v5.0.1.zip'
 with zipfile.ZipFile(z,'w') as archive:
     for name,data in sorted(files.items()):
         archive.writestr(zipfile.ZipInfo(name,(2026,1,1,0,0,0)),data,zipfile.ZIP_DEFLATED,9)
@@ -43,4 +43,3 @@ for name,data in files.items():
     if (work/'check'/name).read_bytes()!=data: raise ValueError(name)
 (out/'SHA256SUMS.txt').write_bytes((digest(z.read_bytes())+'  '+z.name+'\n').encode())
 print('Verified',len(files),'files,',z.stat().st_size,'bytes',digest(z.read_bytes()))
-

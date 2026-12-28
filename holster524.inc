@@ -54,8 +54,8 @@ void poll524(double t){
  if(t-returnAt524>8.){abandon524("restore watchdog");return;}
  if(input.locked||own.cam||own.locked||pending.p||link.value(0)!=0||link.value(1)!=0)return;
  Equipped507 cur;
- if(!cur.read(actor))return;
- if(cur.form!=before.form||cur.instance!=before.instance){abandon524("different equipped instance");return;}
+ if(!cur.read(actor,true))return;
+ if(!before.sameSet(cur)){abandon524("different equipped instance");return;}
  U s=weaponState524();
  if(s==3){
   if(!stowed524&&link.value(4)==26&&t-returnAt524<.5)return;

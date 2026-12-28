@@ -11,8 +11,8 @@ python verify_runtime.py $GameExe $AddressBin
 python package.py --assets $ExtractedWFS --dll build/Release/WastelandFireSupport.dll --out out
 ```
 
-Set GameExe and AddressBin to your installed Fallout4.exe and version-1-11-240-0.bin. Only runtime verification needs these files. ExtractedWFS points at the extracted v5.0.0 MO2 root containing Sound and Meshes. The DLL and unit tests build without the game or the media. Packaging verifies assets.json, generates three plugins and their scripts, checks records, writes the archive and checksum, and compares every extracted file. Each run keeps its verification directory in out.
+Set GameExe and AddressBin to your installed Fallout4.exe and version-1-11-240-0.bin. The offline runtime check needs both files. The installed plugin also checks the database when loading. ExtractedWFS points at the extracted v5.0.1 MO2 root containing Sound and Meshes. The DLL and unit tests build without the game or the media. Packaging verifies assets.json, generates three plugins and their scripts, checks records, writes the archive and checksum, and compares every extracted file. Each run keeps its verification directory in out.
 
-게임과 Address Library 경로는 런타임 검사에만 필요합니다. 패키징 시 공식 v5.0.0 설치본을 푼 폴더를 지정하세요. 개인 설정 파일은 가져오지 않습니다.
+게임과 Address Library 경로는 런타임 검사에만 필요합니다. 패키징 시 공식 v5.0.1 설치본을 푼 폴더를 지정하세요. 개인 설정 파일은 가져오지 않습니다.
 
 The device, foley and media scripts document authoring. Recreating media separately may require private original footage, audio takes, an installed rig, Blender, PyNifly (WR_NIFLY) and Python dependencies listed in individual scripts. Keep game-derived inputs local. Only the verified release media are used by package.py.

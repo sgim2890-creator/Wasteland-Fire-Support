@@ -1,4 +1,4 @@
-# WFS v5.0.0 dependency and notice register
+# WFS v5.0.1 dependency and notice register
 
 ## External software used at runtime
 
@@ -32,4 +32,4 @@ The project-specific terms in PERMISSIONS.md retain the credited runtime-port ex
 
 ## Tactical Terminal
 
-Blender and PyNifly are external authoring tools. Optional offline scripts also use Python scientific and media packages. No tool installation, skeleton or private reference input is shipped. No PIP-Pad, Fusion Map or Baka Disable POV Scroll package is required or included. WFS filters wheel events in selectionRC2.h. WCB integration uses optional exports. See [asset provenance](ASSET_LICENSES.md).
+Blender and PyNifly are external authoring tools. Optional offline scripts also use Python scientific and media packages. No tool installation, skeleton or private reference input is shipped. No PIP-Pad, Fusion Map or Baka Disable POV Scroll package is required or included. WFS filters wheel events in selectionRC2.h. Input and scoring are local to WFS. See [asset provenance](ASSET_LICENSES.md).

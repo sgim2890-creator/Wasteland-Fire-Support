@@ -2,8 +2,6 @@
 namespace standalone {
 void integrate();
 void reset(State);
-inline bool external{},submitting{},stock{};
-inline atomic_bool owner{true};
 inline foley3::Bank<2> cues;
 inline double cueAt{},refreshAt{},startedAt{},saveAt{};
 inline bool pressed{},blockedKey=true,expanded{};
@@ -40,7 +38,7 @@ struct SupportView {
   auto popup=opt.popup&&opt.score&&t<bank.popupEnd;
   char buffer[512];
   sprintf_s(buffer,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-   opt.mode,s.points,bank.selected,int(expanded),cfg.RequestKey,opt.x,opt.y,opt.scale,opt.opacity,
+   bank.policy(),s.points,bank.selected,int(expanded),cfg.RequestKey,opt.x,opt.y,opt.scale,opt.opacity,
    opt.cost[0],opt.cost[1],opt.cost[2],s.charges[0],s.charges[1],s.charges[2],bank.wait(0,t),bank.wait(1,t),bank.wait(2,t),
    types,bank.mask(t)&types,revision,popup?bank.serial:0,bank.gain,bank.reason,error,int(inside),
    s.earned[0],s.earned[1],s.earned[2],opt.limit[0],opt.limit[1],opt.limit[2],opt.hud,opt.score,int(pressed));
@@ -54,4 +52,3 @@ inline bool saveDue(double t){
  last=bank.data;saveAt=t+.1;return true;
 }
 }
-extern "C" __declspec(dllexport) U WFS_LocalOwner(){return standalone::owner.load()?1:0;}

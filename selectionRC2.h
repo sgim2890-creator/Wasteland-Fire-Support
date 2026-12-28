@@ -64,7 +64,7 @@ template<int I> bool registerSlot(P offset,P handler,P locator){
   if(!GetModuleFileNameA(HMODULE(target3.AllocationBase),path3,MAX_PATH))return false;
   const char* last3=strrchr(path3,92);
   const char* module3=last3?last3+1:path3;
-  bool compatible3=(!_stricmp(module3,"WCB.dll")&&GetProcAddress(HMODULE(target3.AllocationBase),"WCB_CoexistV1"))||!_stricmp(module3,"POVSwitchingFix.dll")||!_stricmp(module3,"ReloadFixAE.dll");
+  bool compatible3=!_stricmp(module3,"POVSwitchingFix.dll")||!_stricmp(module3,"ReloadFixAE.dll");
   record("[WFS_HUD] pov=%d previous=%.100s chain=%d",I?3:1,module3,compatible3);
   if(!compatible3)return false;
  }

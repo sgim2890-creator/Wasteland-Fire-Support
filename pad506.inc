@@ -82,14 +82,14 @@ Result padUpdate(double t,P cam){
  const auto s=flow.step;
  const double d=t-flow.since;
  const bool open=pipMenu();
- const bool down=held(opt.confirmVK)||(!ticket::linked()&&held(cfg.RequestKey));
+ const bool down=held(opt.confirmVK)||(!ticket::localSelector()&&held(cfg.RequestKey));
  if(s!=Step::Hold)confirm.sample(down,false);
  report(t);
  if(s==Step::Lower){
   if(open)return stop("user Pipboy already open",t);
   samplePad(t);
   if(d>4)return stop("release chord / native key blocked",t);
-  if(d>=.7*flow.scale&&!(!ticket::linked()&&held(cfg.RequestKey))&&pulse.start(opt.pipKey,t)){
+  if(d>=.7*flow.scale&&!(!ticket::localSelector()&&held(cfg.RequestKey))&&pulse.start(opt.pipKey,t)){
    requested=true;flow.change(Step::Draw,t);
    record("[PAD] Tab sent id=%u menu=0 pixels=UNKNOWN",id);
   }

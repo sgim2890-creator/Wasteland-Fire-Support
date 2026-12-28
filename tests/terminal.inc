@@ -312,19 +312,3 @@
  CHECK(session507.once(4,41)&&!session507.once(4,41)&&!session507.once(8,42));
  puts("PASS 507 baked Weapon tracks 60/120/144/165/240 Hz, still pose rejection, magazine checks and event dedup");
 }
-{
- static unsigned operations507[10]{};
- ticket::flags=15;
- ticket::api=+[](U op507,U,uint64_t)->uint64_t{
-  if(op507>=10)return 0;
-  ++operations507[op507];return op507==1?507:1;
- };
- CHECK(ticket::reserve(2)&&ticket::reserve(2)&&ticket::valid());
- ticket::close();ticket::close();
- CHECK(operations507[1]==1&&operations507[2]==0&&operations507[3]==1);
- CHECK(ticket::reserve(1)&&ticket::begin()&&ticket::begin());
- ticket::close();ticket::close();
- CHECK(operations507[1]==2&&operations507[2]==1&&operations507[3]==2);
- ticket::api=nullptr;ticket::flags=0;ticket::kind=0;
- puts("PASS 507 mock WCB reserve/cancel without cost, one commit after duplicate Begin");
-}

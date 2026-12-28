@@ -1,8 +1,12 @@
-# Wasteland Fire Support v5.0.0 · Tactical Terminal
+# Wasteland Fire Support v5.0.1 · Tactical Terminal
 
 [최신 정식판 다운로드](https://github.com/sgim2890-creator/Wasteland-Fire-Support/releases/latest) · [English](README.md) · [변경 이력](CHANGELOG.md)
 
-릴리스 버전을 확인하고 v5.0.0의 Assets에서 **Wasteland-Fire-Support-v5.0.0.zip**을 받으세요. GitHub가 자동으로 만드는 Source code 압축 파일은 개발용입니다.
+포격 호출 중단을 수정했습니다. WCB와 함께 설치해도 H키, 휠, HUD 및 점수는 WFS가 관리합니다. 두 모드에서 같은 키를 지정하지 마세요. 구버전은 끄고 이 파일 하나만 설치하세요.
+
+**[MO2 전체 설치본 다운로드](https://github.com/sgim2890-creator/Wasteland-Fire-Support/releases/download/v5.0.1/Wasteland-Fire-Support-v5.0.1.zip)** · DLL 5.0.1.2 (PDA-R3)
+
+릴리스 버전을 확인하고 v5.0.1의 Assets에서 **Wasteland-Fire-Support-v5.0.1.zip**을 받으세요. GitHub가 자동으로 만드는 Source code 압축 파일은 개발용입니다.
 
 전술 PDA로 야포와 버티버드 편대를 지휘하고 건십에서 직접 사격할 수 있습니다. 이동하면서 호출하면 무기를 넣고 양손으로 단말기를 조작한 뒤 다시 무기를 듭니다. 전용 액정과 조작음, 한국어 무전이 동작합니다.
 
@@ -13,10 +17,10 @@
 | 순서 | 구성 요소 | 필요 여부와 확인 버전 |
 | --- | --- | --- |
 | 1 | [F4SE](https://f4se.silverlock.org/) | **필수** · 해당 런타임용 0.7.9를 사용하세요. 공식 안내에 따라 게임 폴더에 로더를 설치합니다. WFS는 메시지와 저장 인터페이스를 사용합니다. |
-| 2 | [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327?tab=files) | **필수** · 1.11.240용을 MO2에서 켭니다. 시작 시 F4SE/Plugins/version-1-11-240-0.bin의 주소 43개를 검사합니다. |
+| 2 | [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327?tab=files) | **필수** · 1.11.240용을 MO2에서 켭니다. 시작 시 F4SE/Plugins/version-1-11-240-0.bin의 주소 44개를 검사합니다. |
 | 3 | [Prisma UI F4](https://www.nexusmods.com/fallout4/mods/105454?tab=files) | **HUD·PDA 액정·전체 지원 조작에 필수** · MO2에 프레임워크 전체를 설치하세요. API V1을 사용합니다. 확인한 설치 파일 표기는 2.2.1.4, 실행 로그는 2.2.0.0입니다. 특정 최소 버전 번호를 강제하지 않습니다. |
 | 4 | [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497?tab=files) | **선택 권장** · 게임 내 설정 메뉴는 1.11.240용을 사용하세요. 메뉴의 minMcmVersion은 2입니다. 미설치 시 기존 설정 파일이 있으면 읽고 없으면 기본값을 씁니다. |
-| 5 | Wasteland Fire Support | MO2로 설치합니다. WCB는 연동할 때만 필요합니다. WFS 플러그인 3개의 마스터는 Fallout4.esm 하나입니다. F4SE로 실행하세요. |
+| 5 | Wasteland Fire Support | MO2로 전체 ZIP을 설치하세요. ESP 3개의 마스터는 Fallout4.esm입니다. |
 
 다른 게임 버전은 검증하지 않았습니다.
 
@@ -24,7 +28,7 @@
 
 1. 지원이 끝난 상태에서 세이브와 같은 이름의 F4SE 동반 저장 파일, MO2 프로필, 기존 모드와 설정을 백업합니다.
 2. 구버전 WFS와 패치를 비활성화하고 MO2에서 새 모드로 설치합니다. 기존 폴더에 병합하면 오래된 파일이 남을 수 있습니다. WFS_Support.esp, WFS_Terminal.esp, WFS_Free.esp를 켜고 MO2에서 F4SE로 실행하세요.
-3. 업데이트 시 Overwrite 또는 우선 적용 모드의 MCM/Settings/WastelandFireSupport.ini를 백업해 옮겨 두고 기본값에서 H키와 설정을 다시 지정하세요. 새 게임이 필수라는 근거는 없지만 모든 구버전 세이브와 잔액의 이전을 보장하지 않습니다. 복사본으로 먼저 시험하세요. 실패하면 구버전과 설정, 배열, 백업한 두 저장 파일을 함께 복원하세요.
+3. 기존 MCM/Settings/WastelandFireSupport.ini는 백업 후 유지하세요. 복사한 세이브에서 호출 방식과 점수 시스템을 확인하세요. 이전 연동 모드 5는 자유 호출로 해석합니다. 설정을 변경하려면 호출 방식을 기본으로 바꾸고 점수 사용 여부를 지정하세요.
 
 ## 기본 조작
 
@@ -38,11 +42,11 @@
 
 ## 독립 HUD와 한국어 MCM
 
-기본값은 자유 호출입니다. 대기시간, 점수 소비, 지원별 스코어스트릭 호출권 적립, 점수와 대기시간 혼합, 선택적 WCB 연동도 지원합니다. 기본 처치 100점, 헤드샷 추가 50점, 전설 적 추가 150점입니다. 보너스는 명중과 적 식별 결과에 따라 달라집니다. 점수 적립은 기본으로 켜져 있으며 자유 호출에서 끌 수 있습니다. 점수, 호출권, 남은 대기시간은 F4SE 저장 파일에 기록합니다.
+새 설치는 자유 호출입니다. 점수 시스템 OFF에서는 지정된 재사용 대기시간만 적용됩니다. ON에서는 기본 모드도 비용이 들며 지원별 호출권 모드를 선택하면 해당 호출권을 사용합니다. 기존 점수 ON 사용자도 적용되니 자유 호출을 원하면 OFF로 바꾸세요. F4SE 동반 저장 파일을 보존하세요.
 
 호출키와 유지 시간, 점수와 지원별 조건, HUD 위치·배율·투명도, 팝업, PDA 애니메이션, 무전과 조작음, 건십 컷신과 포탄 추적을 MCM에서 변경하세요.
 
-**WCB 없이 사용 가능합니다.** WCB_CoexistV1이 없는 구형 WCB를 함께 쓰면 WCB가 선택과 HUD, 점수 처리를 맡아 일부 독립 설정이 적용되지 않습니다. WCB 연동을 선택해도 WCB가 없으면 자유 호출로 복귀합니다. 화면이 안 뜨면 Prisma와 MO2 파일 충돌, F4SE 로그를 확인하세요. 카메라와 단축키 변경 모드가 간섭할 수 있습니다. 시점이 복구되지 않으면 End를 누르고 필요하면 백업 세이브로 돌아가세요. 안전 조건을 충족하지 않거나 지형이 로드되지 않은 지점은 사격이 거부될 수 있습니다.
+WFS가 입력과 점수 처리를 담당합니다. 장비 상태를 판독할 수 없으면 PDA 연출을 생략합니다. 카메라 복구 키는 End입니다.
 
 [빌드](BUILD.md) · [검증 범위](VALIDATION.md) · [이용 조건](PERMISSIONS.md) · [자산](ASSET_LICENSES.md) · [크레딧](CREDITS.md) · [면책](Disclaimer_KR.txt)
 

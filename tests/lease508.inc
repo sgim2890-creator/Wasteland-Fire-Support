@@ -122,6 +122,30 @@
   for(int i=0;i<5;i++)mem<P>(ids508[i],0x20)=P(keys519[i]);
   mem<Array>(P(db),0x68+24*43)={}; // no WEAP table
   CHECK(v519.link.bind(true));
+  {
+   alignas(16) BYTE carrier[256]{},loadedData[16]{},actBase[40]{};
+   P ref3=P(carrier),out3{};U id3=0xff002345;
+   mem<BYTE>(ref3,0x1a)=0x40;mem<U>(ref3,0x14)=id3;
+   mem<P>(ref3,0xe0)=P(actBase);mem<U>(P(actBase),0x14)=v519.link.form;
+   CHECK(v519.carrierRoot(0,id3,out3)==1);
+   CHECK(v519.carrierRoot(ref3,id3+1,out3)==2);
+   CHECK(v519.carrierRoot(ref3,id3,out3)==4);
+   mem<P>(ref3,0xf0)=P(loadedData);
+   CHECK(v519.carrierRoot(ref3,id3,out3)==5);
+   mem<P>(P(loadedData),8)=root;
+   CHECK(!v519.carrierRoot(ref3,id3,out3)&&out3==root);
+   alignas(16) P fakeNode3[40]{},slots3[64]{};
+   fakeNode3[0]=P(slots3);slots3[3]=P(mockSceneNode3);
+   mem<P>(P(loadedData),8)=P(fakeNode3);
+   leasedCarrier3=ref3;v519.link.value(3)=float(id3&0xffffffu);
+   auto oldCell3=v519.cell;v519.cell=0;
+   CHECK(v519.source519()==P(fakeNode3));
+   v519.link.value(3)+=1;CHECK(!v519.source519());
+   v519.cell=oldCell3;leasedCarrier3=0;v519.link.value(3)=0;
+   mem<U>(P(actBase),0x14)++;
+   CHECK(v519.carrierRoot(ref3,id3,out3)==3&&!out3);
+   puts("PASS PDA-R3 leased carrier outside player list, exact ID/base, unloaded and missing 3D");
+  }
   items508.size=1;mem<P>(P(stack508))=form508;
   mem<P>(P(stack508),8)=P(stack508);
   CHECK(v519.before.read(pa508));
@@ -130,6 +154,23 @@
   mem<P>(P(stack508),8)=0;
   CHECK(!v519.same519(replaced519));
   items508.size=0;
+  {
+   alignas(16) BYTE pair[80]{},otherWeapon[0x400]{};
+   P second=P(otherWeapon);mem<U>(second,0x14)=0xfe0c5901;mem<BYTE>(second,0x1a)=43;
+   mem<P>(P(pair))=form508;mem<P>(P(pair),40)=second;
+   items508={reinterpret_cast<P*>(pair),2,0,2,0};
+   terminal::Equipped507 guard{};
+   CHECK(!guard.read(pa508)&&!strcmp(guard.fault,"multiple_weapons"));
+   CHECK(v519.before.read(pa508,true)&&v519.before.count==2);
+   CHECK(v519.same519(guard));
+   std::swap(mem<P>(P(pair)),mem<P>(P(pair),40));
+   CHECK(v519.same519(guard));
+   mem<P>(P(pair),8)=P(otherWeapon);
+   CHECK(!v519.same519(guard));
+   mem<P>(P(pair),8)=0;items508.size=1;CHECK(!v519.same519(guard));
+   items508={reinterpret_cast<P*>(stack508),1,0,0,0};
+   puts("PASS PDA-R2 multi-WEAP visual gate, reorder, replacement, removal and strict inventory guard");
+  }
   puts("PASS 519 visual-only globals without WEAP, no diagnostic equip, changed instance rejected");
  }
  mem<P>(base+0x32dd370)=oldActor508;pending=oldPending508;

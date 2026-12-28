@@ -83,7 +83,7 @@ void update(P p,P c,double t){
  }
  {stats41::Timed reinTime(stats41::Spawn);rein.update(t);}film(t,rig.aligned);
  if(r.combat()){
-  if(ticket::linked()&&!ticket::started&&!rig.aligned){paint(t);return;}
+  if(ticket::localSelector()&&!ticket::started&&!rig.aligned){paint(t);return;}
   if(!ticket::begin()){abortMission("WFS expired");return;}
   if(keys.press(sightKey()))r.vision=(r.vision+1)%4;
   if(keys.press(markerKey()))r.markers=!r.markers;

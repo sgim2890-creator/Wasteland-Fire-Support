@@ -59,7 +59,7 @@ bool cameraOK(P c){return accessible(c,0x1b0)&&cameraFieldsOK(c);}
 P ptr(P r){return mem<P>(base+r);}
 bool bind(const char* path){
  struct Addr{P id,rva;};
- Addr ids[]={{2267897,0x1659400},{2267903,0x16596d0},{2284747,0x1a80320},{2270101,0x16c8570},{2268666,0x167c1e0},{2219437,0x9893f0},{2201138,0x513db0},{2200740,0x4f4640},{1305073,0x2685e80},{4799306,0x31f0b80},{2268250,0x1668e20},{2268251,0x1668f20},{2248280,0x10223d0},{2222440,0xa37270},{4796065,0x30e6e58},{2698073,0x32dd370},{4796314,0x30e8930},{4796135,0x30e7100},
+ Addr ids[]={{2193092,0x311b80},{2267897,0x1659400},{2267903,0x16596d0},{2284747,0x1a80320},{2270101,0x16c8570},{2268666,0x167c1e0},{2219437,0x9893f0},{2201138,0x513db0},{2200740,0x4f4640},{1305073,0x2685e80},{4799306,0x31f0b80},{2268250,0x1668e20},{2268251,0x1668f20},{2248280,0x10223d0},{2222440,0xa37270},{4796065,0x30e6e58},{2698073,0x32dd370},{4796314,0x30e8930},{4796135,0x30e7100},
  {2698044,0x32dd158},{2703179,0x339f420},{2666307,0x2f4ba38},{2666308,0x2f4ba3c},
  {2267970,0x165bae0},{2248368,0x1027920},{2214742,0x827dd0},{2230668,0xcbbb40},
  {2228517,0xc1e820},{2236622,0xe23850},{2200263,0x4cab60},{2277770,0x1878c50},
@@ -327,7 +327,7 @@ bool fire(V v,P world,P form,bool gun=false,bool gsRound=false){
  ExplosionSpawn data;
  data.form=form;data.cell=cell;data.attacker=gsRound&&!gs.Credit?0:actor;
  data.position=v;data.position.z+=12;
- P blast{};{ticket::Impact origin(gsRound?2u:gun?1u:0u);stats41::Timed explosionCost(stats41::Impact);blast=call<P>(0xe25970,&data);}
+ P blast{};{stats41::Timed explosionCost(stats41::Impact);blast=call<P>(0xe25970,&data);}
  if(!gsRound&&!gun)record("[WFS_EXPLOSION] form=%08X xyz=%.1f,%.1f,%.1f nativeRef=%p damage=UNKNOWN",mem<U>(form,0x14),v.x,v.y,v.z,(void*)blast);
  if(!blast)return deny("F02 explosion creation failed");
  // Borrowed engine reference. Do not assign a second cause or award XP here.

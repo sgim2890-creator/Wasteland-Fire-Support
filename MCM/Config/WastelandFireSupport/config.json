@@ -12,16 +12,16 @@
       "id": "iCallMode:Support",
       "text": "호출 방식",
       "type": "dropdown",
-      "help": "자유 호출은 제한이 없습니다. 점수 소비는 잔액을 차감하고, 호출권은 지원별로 따로 적립합니다. WCB 연동은 WCB가 입력과 점수를 담당합니다.",
+      "help": "점수 시스템을 켜면 기본도 점수를 소비합니다. 끄면 비용과 호출권 없이 설정된 대기시간만 적용합니다. 이전 설정은 기본으로 바꾸고 점수 사용 여부를 선택하세요.",
       "valueOptions": {
         "sourceType": "ModSettingInt",
         "options": [
-          "자유 호출",
-          "재사용 대기시간",
-          "독립 점수 소비",
-          "스코어스트릭 호출권",
-          "점수 소비 + 재사용 대기시간",
-          "기존 WCB 연동"
+          "기본",
+          "대기시간",
+          "점수 소비",
+          "지원별 호출권",
+          "점수 소비 + 대기시간",
+          "이전 설정 → 독립 자유 호출"
         ]
       }
     },
@@ -128,6 +128,19 @@
       }
     },
     {
+      "id": "iBypassPDA:Support",
+      "text": "진단용 PDA 건너뛰기",
+      "type": "dropdown",
+      "help": "장비 연출만 생략합니다. 호출 조건과 조준 절차는 그대로 유지합니다.",
+      "valueOptions": {
+        "sourceType": "ModSettingInt",
+        "options": [
+          "끄기",
+          "켜기"
+        ]
+      }
+    },
+    {
       "id": "iControlsAudio:Support",
       "text": "PDA 조작 및 지원 선택 효과음",
       "type": "dropdown",
@@ -198,9 +211,9 @@
     },
     {
       "id": "iScoreEnabled:Support",
-      "text": "점수 획득",
+      "text": "점수 시스템",
       "type": "dropdown",
-      "help": "끄면 새 점수를 얻지 않습니다. 이미 보유한 점수와 호출권은 유지됩니다.",
+      "help": "끄면 점수 획득과 소비, 호출권 검사를 모두 중단합니다. 잔액은 유지됩니다.",
       "valueOptions": {
         "sourceType": "ModSettingInt",
         "options": [
@@ -494,18 +507,6 @@
         "min": 0,
         "max": 100,
         "step": 1
-      }
-    },
-    {
-      "id": "iCooldown:Support",
-      "text": "WCB 연동 시 포격 및 기총소사 대기 (초)",
-      "type": "slider",
-      "help": "",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "min": 0,
-        "max": 600,
-        "step": 5
       }
     },
     {
@@ -1292,18 +1293,6 @@
           "도심",
           "반복 호출"
         ]
-      }
-    },
-    {
-      "id": "iGSCooldown:Support",
-      "text": "WCB 연동 시 건십 대기 (초)",
-      "type": "slider",
-      "help": "호출 대기 (초) 설정. 기본값 120 (0~3600). 다음 호출부터 적용합니다.",
-      "valueOptions": {
-        "sourceType": "ModSettingInt",
-        "min": 0,
-        "max": 3600,
-        "step": 1
       }
     },
     {

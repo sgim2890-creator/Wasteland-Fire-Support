@@ -36,7 +36,6 @@ inline bool installEvidence(){
  P site=base+0xcd31cd;
  int prior=0xc63400-0xcd31d2;
  if(mem<BYTE>(site)!=0xe8||mem<int>(site,1)!=prior)return false;
- // WCB 0.9.5 Site::install uses the live HitData in R13 as argument four.
  for(P off=0x4300000;off<0x70000000;off+=65536){
   MEMORY_BASIC_INFORMATION region{};auto page=(void*)(base+off);
   if(!VirtualQuery(page,&region,sizeof region)||region.State!=MEM_FREE||

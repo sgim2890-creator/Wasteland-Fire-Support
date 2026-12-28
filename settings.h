@@ -98,10 +98,11 @@ struct Settings {
   if(gs.NextKey==2&&(c.exitKey=='P'||c.RequestKey=='P'))gs.NextKey=0;
   if("VJKL"[gs.VisionKey]==c.exitKey)gs.VisionKey=c.exitKey=='V'?1:0;
   if("TBNM"[gs.TrackKey]==c.exitKey)gs.TrackKey=c.exitKey=='T'?1:0;
-  gs.Recover=nextGun.Recover;if(gs.Recover)gs.Enable=0;cfg=c;standalone::opt=options;standalone::bank.normalize();return ok;
+  gs.Recover=nextGun.Recover;if(gs.Recover)gs.Enable=0;cfg=c;if(options.mode==5){options.mode=0;options.score=0;record("[WFS] retired external mode -> free local calls, balances preserved");}
+  standalone::opt=options;standalone::bank.normalize();return ok;
  }
  void readSettings(double t,const char* path){
-  if(t<next)return;
+  if(standalone::bank.token||t<next)return;
   next=t+1;
   WIN32_FILE_ATTRIBUTE_DATA a{};
   bool exists=GetFileAttributesExA(path,GetFileExInfoStandard,&a)!=0;
@@ -120,7 +121,7 @@ struct Settings {
   }
   bool ok=apply(data.c_str());
   stamp=a.ftLastWriteTime;present=exists;seen=true;
-  record("MCM file=%d linked=%d shells=%d damage=%d cooldown=%.1f keysValid=%d",exists,cfg.linked,cfg.Shells,cfg.damage,cfg.supportDelay,ok);
+  record("MCM file=%d policy=%d shells=%d damage=%d cooldown=%.1f keysValid=%d",exists,standalone::bank.policy(),cfg.Shells,cfg.damage,cfg.supportDelay,ok);
   if(!ok)hud.say(L"단축키 중복 · H / R / Y / Enter 기본값 적용");
  }
  void refresh(double t){

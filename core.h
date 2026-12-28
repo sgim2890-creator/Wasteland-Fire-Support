@@ -25,7 +25,7 @@ double now(){
 }
 #endif
 #include "Standalone.h"
-#include "WCB.h"
+#include "Reservation.h"
 struct Config{
  int terminalMode=0, reducedFlash=-1;
 
@@ -196,7 +196,7 @@ struct Progress{
  }
  bool available(double t)const{
   if(standalone::local)return true;
-  if(ticket::linked())return t>=until;
+  if(ticket::localSelector())return t>=until;
   if(cfg.linked||(cfg.Enabled&&cfg.BypassKillRequirement&&cfg.BypassCooldown))return t>=until;
   return (charges>0||(cfg.Enabled&&cfg.BypassKillRequirement))&&(t>=until||(cfg.Enabled&&cfg.BypassCooldown));
  }

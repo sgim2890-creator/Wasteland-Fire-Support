@@ -102,5 +102,5 @@ assert simulate(sites)==0
 assert simulate(sites,1)==1
 folder=Path('MCM/Config/WastelandFireSupport')
 ids=[x['id'].split(':')[0] for x in json.loads((folder/'config.json').read_text(encoding='utf8'))['content'] if 'id'in x]
-assert len(set(ids))==len(ids)==163 and sorted(ids)==sorted(x.split('=')[0] for x in (folder/'settings.ini').read_text().splitlines() if '=' in x)
-print('PASS light plugin records, PEX decode and mock timer, ownership, construction, removal, disabled/deleted, 163 MCM fields')
+assert len(set(ids))==len(ids)==162 and sorted(ids)==sorted(x.split('=')[0] for x in (folder/'settings.ini').read_text().splitlines() if '=' in x)
+print('PASS light plugin records, PEX decode and mock timer, ownership, construction, removal, disabled/deleted, 162 MCM fields')

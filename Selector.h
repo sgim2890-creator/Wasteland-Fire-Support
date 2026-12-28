@@ -1,5 +1,5 @@
 #pragma once
-extern "C" __declspec(dllexport) uint64_t WFS_RequestV3(U,U,uint64_t) noexcept;
+static uint64_t submitLocal(U,uint64_t) noexcept;
 namespace standalone {
 inline bool installed{};
 inline HHOOK messages{};
@@ -14,7 +14,7 @@ inline void reset(State s){
  for(auto& hit:hits)hit.store(0);
 }
 inline void recover(){
- __try{stop(true);hide();submitting=false;abortMission("Standalone exception");}
+ __try{stop(true);hide();abortMission("Standalone exception");}
  __except(EXCEPTION_EXECUTE_HANDLER){ready=false;}
 }
 #ifndef WFS_TEST
@@ -35,10 +35,7 @@ inline LRESULT CALLBACK wheelMessage(int code,WPARAM w,LPARAM l){
 void integrate(){
  if(installed)return;
  installed=true;
- auto dll=GetModuleHandleW(L"WCB.dll");
- stock=dll&&!GetProcAddress(dll,"WCB_CoexistV1");
- if(!dll)record("[Standalone] head evidence=%d",installEvidence());
- record("[Standalone] WCB present=%d legacy=%d",dll!=nullptr,stock);
+ record("[Standalone] local head evidence=%d",installEvidence());
 }
 inline void attach(double t){
  if(!messages)messages=SetWindowsHookExW(WH_GETMESSAGE,wheelMessage,nullptr,gameThread);
@@ -48,23 +45,27 @@ inline void attach(double t){
  auto menu=ptr(0x30e8b10);if(menu)receivers.attach(menu,true);
 }
 #endif
-inline void route(bool useExternal){
- if(ticket::token||quick::queued)return;
- if(local==!useExternal&&external==useExternal)return;
- stop(true);hide();
- ticket::handshake=false;ticket::flags=0;ticket::api=nullptr;
- external=useExternal;local=!external;owner=local;
- if(local)ticket::refresh();
- record("[Standalone] input owner=%s mode=%d",local?"WFS":"WCB",opt.mode);
+inline void route(){
+ if(local||ticket::token||quick::queued)return;
+ stop(true);hide();local=true;ticket::refresh();
+ record("[Standalone] input owner=WFS policy=%d score=%d",bank.policy(),opt.score);
 }
 inline uint64_t issue(int i){
+ if(bank.token||ticket::token){Call501 rejected{++attempts501,i};rejected.log("RequestPending","Reserve","busy");return 2;}
+ call501={++attempts501,i};
+ if(i<0||i>2)return 3;
+ if(auto cd=bank.wait(i,now())){call501.log("Cooldown","Cooldown","timer");return 256+cd;}
+
  ticket::refresh();
  auto id=provider(1,i,0);
- if(!id)return 5;
- submitting=true;
- auto result=WFS_RequestV3(1,i,id);
- submitting=false;
- if(result!=1)provider(3,i,id);
+ if(!id){call501.log("Idle","Reserve",bank.policy()==3?"no_ticket":"low_points");return bank.policy()==3?5:9;}
+
+ call501.requested=true;
+ auto result=submitLocal(i,id);
+
+ call501.accepted=result==1;
+ if(result!=1){provider(3,i,id);call501.log("Idle","Submit",result==2?"busy":result==3?"disabled":result>=256?"cooldown":"validation");}
+ else call501.log("RequestPending");
  return result;
 }
 inline bool selectInput(double t,bool down,U types){
@@ -90,7 +91,7 @@ inline bool selectInput(double t,bool down,U types){
   if(!down){
    int i=bank.selected;
    stop(false);++revision;
-   auto result=bank.wait(i,t)?256ull:issue(i);
+   auto result=issue(i);
    if(result==1){cue(t);panel.hide();return true;}
    error=result>=256?6:result?int(result):7;cue(t,11);
   }
@@ -101,11 +102,7 @@ inline bool selectInput(double t,bool down,U types){
 inline void update(double t,bool idle){
  if(!installed)integrate();
  if(idle&&ready&&!ticket::token){
-  if(opt.mode==5&&!GetModuleHandleW(L"WCB.dll")){
-   record("[Standalone] missing optional WCB, using free calls");opt.mode=0;
-   supportMessage("WFS · WCB 미설치로 자유 호출을 사용합니다.");
-  }
-  route(stock||opt.mode==5);
+  route();
  }
  if(!local)return;
  bool down=held(cfg.RequestKey);

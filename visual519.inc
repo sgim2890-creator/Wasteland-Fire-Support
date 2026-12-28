@@ -3,22 +3,50 @@
 P held519{},deleter519{};
 double low519{};
 
+bool carrierMiss{};
+double nextLookup{};
+int lastLookup=-1;
+// A PlaceAtMe carrier can be registered outside the actor's reference array.
+// Never retain a raw reference across frames. Only accept the leased ID and ACTI.
+int carrierRoot(P ref,U fid,P& model){
+ model=0;
+ if(!accessible(ref,0xf8))return 1;
+ if(mem<BYTE>(ref,0x1a)!=0x40||mem<U>(ref,0x14)!=fid)return 2;
+ P obj=mem<P>(ref,0xe0),loaded=mem<P>(ref,0xf0);
+ if(!accessible(obj,0x20)||mem<U>(obj,0x14)!=link.form)return 3;
+ if(!accessible(loaded,16))return 4;
+ model=mem<P>(loaded,8);
+ return model?0:5;
+}
 P source519(){
  rc::Scope sourceRC("carrier_lookup");
- float low=link.value(3);
- if(!(low>=0&&low<=16777215)||low!=float(U(low))||!accessible(cell,0x88))return 0;
+ const float low=link.value(3);
+ if(!(low>=0&&low<=16777215)||low!=float(U(low)))return 0;
  const U fid=0xff000000u|U(low);
- auto refs=mem<Array>(cell,0x70);ReadRegions rr;
- if(!refs.sane()||!refs.size||!rr.has(P(refs.data),refs.size*sizeof(P)))return 0;
- for(U j=0;j<refs.size;j++){
-  P ref=refs.data[j];
-  if(!rr.has(ref,0xf8)||mem<BYTE>(ref,0x1a)!=0x40||mem<U>(ref,0x14)!=fid)continue;
-  P obj=mem<P>(ref,0xe0),loaded=mem<P>(ref,0xf0);
-  if(!rr.has(obj,0x20)||mem<U>(obj,0x14)!=link.form||!rr.has(loaded,16))return 0;
-  P model=mem<P>(loaded,8);
-  return Render511::node(model)?model:0;
+ P model{};
+ // F4SE 0.7.9 GameForms.cpp LookupFormByID, verified by bind() for AE 1.11.240.
+ P ref=call<P>(0x311b80,fid);
+ int reason=carrierRoot(ref,fid,model);
+ if(!reason&&!Render511::node(model))reason=6;
+ const char* route="FormID";
+ if(reason&&accessible(cell,0x88)){
+  auto refs=mem<Array>(cell,0x70);ReadRegions rr;
+  if(refs.sane()&&refs.size&&rr.has(P(refs.data),refs.size*sizeof(P))){
+   for(U j=0;j<refs.size;j++){
+    P candidate=refs.data[j];
+    if(!rr.has(candidate,0xf8)||mem<U>(candidate,0x14)!=fid)continue;
+    reason=carrierRoot(candidate,fid,model);route="cell";
+    if(!reason&&!Render511::node(model))reason=6;
+    break;
+   }
+  }
  }
- return 0;
+ if(lastLookup!=reason){
+  lastLookup=reason;
+  static const char* states[]={"ready","missing_ref","wrong_ref","wrong_base","no_loaded_data","no_model","not_node"};
+  record("[WFS][PDA-R3] carrier=%08X ACTI=%08X route=%s status=%s",fid,link.form,route,states[reason]);
+ }
+ return reason?0:model;
 }
 bool mount519(P model,double t){
  rc::Scope mountRC("scene_attach");
@@ -51,7 +79,7 @@ void detach519(){
  render.object=render.hand=render.source=0;render.moved=false;
 }
 bool same519(Equipped507& cur){
- return cur.read(actor)&&cur.form==before.form&&cur.instance==before.instance;
+ return cur.read(actor,true)&&before.sameSet(cur);
 }
 Result tickVisual519(double t){
  if(!input.ownsInput())return stop("visual input layer lost",t);
@@ -72,7 +100,14 @@ Result tickVisual519(double t){
   }
   if(vm<0&&vm!=-17)return stop("visual quest failed",t);
   if(!render.moved){
-   if(t-sentAt>3.)return stop(vm==13?"ACTI not in player cell":"WFS_Free quest/3D timeout",t);
+   if(t-sentAt>3.){
+    if(vm==13&&act512.support&&!flow.test&&!stowAt524&&!held519&&!stowed524&&ticket::valid()&&ticket::token){
+     carrierMiss=true;
+     record("[WFS][PDA-R3] carrier unresolved before sheath, release lease before direct targeting");
+     requestReturn(t);return Result::Wait;
+    }
+    return stop(vm==13?"ACTI lookup timeout":"WFS_Free quest/3D timeout",t);
+   }
    if(vm!=13)return Result::Wait;
    if(native524&&nativeClip521&&stowAt524&&!stowed524&&!preparedArmRC2){
     preparedArmRC2=true;
@@ -83,7 +118,8 @@ Result tickVisual519(double t){
    if(native524&&stowAt524&&!stowed524&&!stow524(t)){
     sentAt=t;return problem?stop(problem,t):Result::Wait;
    }
-   P model=source519();if(!model)return Result::Wait;
+   if(t<nextLookup)return Result::Wait;
+   P model=source519();if(!model){nextLookup=t+.035;return Result::Wait;}
    if(!stowAt524)rc::span("quest_to_3d",sentAt,t);
    if(native524&&!stow524(t)){
     sentAt=t; // carrier already ready; stow has its own watchdog

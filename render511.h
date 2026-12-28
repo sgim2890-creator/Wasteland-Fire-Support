@@ -15,11 +15,11 @@ struct Render511 {
   if(!active)return;
   attach=Config::debugFlag("LeftHandMount","RenderProbe");
   cube=Config::debugFlag("ShowCube","RenderProbe","false");
-  down=(!ticket::linked()&&held(cfg.RequestKey));
+  down=(!ticket::localSelector()&&held(cfg.RequestKey));
   record("[WFS][RENDER] HOLD active left=%d cube=%d fallback=OFF support=OFF",attach,cube);
  }
  bool cancel(){
-  bool h=(!ticket::linked()&&held(cfg.RequestKey));exiting|=h&&!down;down=h;return exiting;
+  bool h=(!ticket::localSelector()&&held(cfg.RequestKey));exiting|=h&&!down;down=h;return exiting;
  }
  static P slot(P n,int k){
   if(!accessible(n,0x110)||!accessible(mem<P>(n),0x40*8))return 0;

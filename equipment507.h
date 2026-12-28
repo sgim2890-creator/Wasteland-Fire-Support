@@ -2,21 +2,52 @@
 // Same read-only equipped stack layout as WTA 3.1 on 1.11.240. Never write item data.
 struct Equipped507 {
  U form{},rounds{};P instance{};bool magazine{};
- bool read(P p){
-  if(!accessible(p,0x308))return false;
-  P proc=mem<P>(p,0x300);if(!accessible(proc,16))return false;
-  P high=mem<P>(proc,8);if(!accessible(high,0x2a0)||mem<P>(high,0x280))return false;
+ const char* fault="none";
+ // The visual quest never selects an inventory item. Track the whole
+ // equipment set; only the old inventory route requires a unique weapon.
+ struct Entry{U id{},ammo{};P ref{};bool known{};};
+ Entry entries[16]{};
+ U count{};
+ bool sameSet(const Equipped507& other,bool ammo=false)const{
+  if(count!=other.count||form!=other.form||instance!=other.instance)return false;
+  for(U i=0;i<count;++i){
+   auto& a=entries[i];auto& b=other.entries[i];
+   if(a.id!=b.id||a.ref!=b.ref||(ammo&&a.known&&(!b.known||a.ammo!=b.ammo)))return false;
+  }
+  return true;
+ }
+ bool read(P p,bool visual=false){
+  *this={};
+  auto fail=[&](const char* why){fault=why;return false;};
+  if(!accessible(p,0x308))return fail("player");
+  P proc=mem<P>(p,0x300);if(!accessible(proc,16))return fail("process");
+  P high=mem<P>(proc,8);if(!accessible(high,0x2a0))return fail("high_process");if(mem<P>(high,0x280))return fail("equipment_guard_280");
   auto list=mem<Array>(high,0x288);
-  if(!list.sane()||list.size>16||(list.size&&!accessible(P(list.data),list.size*40ull)))return false;
+  if(!list.sane()||list.size>16||(list.size&&!accessible(P(list.data),list.size*40ull)))return fail("equipment_list");
   for(U i=0;i<list.size;i++){
    P item=P(list.data)+40*i,f=mem<P>(item,0);
    if(!accessible(f,0x20)||mem<BYTE>(f,0x1a)!=43)continue;
-   if(form)return false;
+   if(count&&!visual)return fail("multiple_weapons");
+   rounds=0;magazine=false;
    form=mem<U>(f,0x14);instance=mem<P>(item,8);
    P info=instance?instance:f+0x198,e=mem<P>(item,0x20);
    if(accessible(info,0x138)&&mem<BYTE>(info,0x137)==9&&accessible(e,0x1c)&&mem<P>(e,0x10)){
     rounds=mem<U>(e,0x18);magazine=rounds<100000;
    }
+   Entry entry{form,rounds,instance,magazine};
+   U pos=count++;
+   while(pos){
+    auto& prev=entries[pos-1];
+    if(prev.id<entry.id||(prev.id==entry.id&&prev.ref<entry.ref))break;
+    if(prev.id==entry.id&&prev.ref==entry.ref&&prev.ammo<=entry.ammo)break;
+    entries[pos]=prev;--pos;
+   }
+   entries[pos]=entry;
+  }
+  if(count){
+   // Representative for logging only. ActionSheath/Draw use the actor.
+   const auto& first=entries[0];
+   form=first.id;instance=first.ref;rounds=first.ammo;magazine=first.known;
   }
   return true;
  }

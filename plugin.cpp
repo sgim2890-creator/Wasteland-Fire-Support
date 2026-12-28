@@ -220,6 +220,7 @@ bool snapshotOK(P p,P c,P u){
 #include "terminal.h"
 #include "manual510.h"
 #include "SupportView.h"
+#include "Call501.h"
 void restore(const char* why,bool allowReturn=true){
  rc::Scope perfExitRC("camera_restore");
  gunship::close();
@@ -239,6 +240,7 @@ void restore(const char* why,bool allowReturn=true){
 }
 namespace quick { int commit=-1; bool queued=false; }
 void abortMission(const char* why,bool announce=false,const char* origin=__builtin_FUNCTION(),int line=__builtin_LINE()){
+ if(ticket::token)call501.log("Returning",ticket::started?"None":"BeforeExecution",why);
  const bool complete=!strcmp(why,"RAVEN released")&&(!ticket::token||ticket::started);
  const bool cancelled=strstr(why,"cancel")||strstr(why,"Cancel")||strstr(why,"emergency")||strstr(why,"close menu");
  record("[%s] request=%llu type=%d previous=%d current=cleanup reason=%s trigger=%s:%d elapsed=%.3f timer=%s owner=%s pending=%d rounds=%zu processed=%d nativeExplosions=%d",
@@ -383,14 +385,14 @@ void beginObservation(P p,P c,Mode requested,double t){
  if(mode==Mode::full){
   radio.add(RadioStart);
   sortie.menu=cfg.Overlay&&cfg.HUD;
-  if(!devTest&&gs.Enable&&(raven.direct||(!ticket::linked()&&!gs.Menu&&cfg.DefaultSupport==2))){
+  if(!devTest&&gs.Enable&&(raven.direct||(!ticket::localSelector()&&!gs.Menu&&cfg.DefaultSupport==2))){
    sortie.menu=true;sortie.choice=2;raven.direct=true;transition(Phase::Selecting);return;
   }
   if(recovery4::route>=0){sortie.menu=true;sortie.choice=recovery4::route;transition(Phase::Selecting,"core test");return;}
-  if(!ticket::linked()&&!devTest&&!gs.Menu&&progress.available(t)&&!raven.batteryDenied){
+  if(!ticket::localSelector()&&!devTest&&!gs.Menu&&progress.available(t)&&!raven.batteryDenied){
    sortie.choice=cfg.DefaultSupport==1&&cfg.Air?1:0;sortie.menu=false;
   }
-  if(ticket::linked()&&!devTest&&!sortie.menu){abortMission("WCB requires menu");return;}
+  if(ticket::localSelector()&&!devTest&&!sortie.menu){abortMission("targeting menu unavailable");return;}
   if(!sortie.menu&&!devTest&&!progress.available(t)){restore("support unavailable");return;}
   if(devTest>=4){sortie.choice=1;sortie.menu=false;}
   if(sortie.menu){
@@ -416,12 +418,12 @@ bool confirmSupport4(double t){
  recovery4::kind=s.choice;
  record("[WFS_SUPPORT_INIT] request=%llu kind=%d menu=%d reservation=%llu",recovery4::id,s.choice,s.menu,ticket::token);
    if(!devTest&&!ticket::has(s.choice)){
-    if(ticket::token)abortMission("WCB no longer available");
+    if(ticket::token)abortMission("local support no longer available");
     notify("WFS - Locked");return false;
    }
    if((ticket::token||recovery4::route>=0)&&((s.choice==2&&(!gs.Enable||raven.wait(t)))||
       (s.choice!=2&&(!progress.available(t)||raven.batteryDenied||(s.choice==1&&!cfg.Air))))){
-    abortMission("WCB preflight failed before consumption");return false;
+    abortMission("local capability or cooldown preflight failed");return false;
    }
    if(s.choice==2){
     if(!gs.Enable||raven.wait(t)||!prisma.showing){hud.say(L"건십 대기 중 또는 Prisma UI 비활성");return false;}
@@ -470,7 +472,7 @@ void observe(P p,P c,double t){
  }
  if(cancel&&!view.active&&mode==Mode::full&&sortie.menu){abortMission("close menu",true);return;}
  if(cancel&&!view.active&&sortie.air()){
-  if(ticket::linked()){abortMission("WCB cancelled");return;}ticket::close();quick::commit=-1;airTarget.reset();sortie.pin=false;sortie.menu=true;arrived=false;valid=false;transition(Phase::Selecting);cancel=false;
+  if(ticket::localSelector()){abortMission("targeting cancelled");return;}ticket::close();quick::commit=-1;airTarget.reset();sortie.pin=false;sortie.menu=true;arrived=false;valid=false;transition(Phase::Selecting);cancel=false;
  }
  if(cancel&&!view.active&&mode==Mode::full){
   draft.undo();click=commit=scanTap=false;
@@ -503,11 +505,11 @@ void observe(P p,P c,double t){
   s.choice=(s.choice+delta+int(registry().size()))%int(registry().size());
 
   for(int i=0;i<3;++i)if(keys.press(49+i)){s.choice=i;commit=true;}
-  if(ticket::linked()&&!devTest&&!ticket::token){abortMission("No reservation");return;}
-  if(ticket::linked()&&ticket::token&&!devTest){
-   // The WCB reservation is authoritative even when the view needs another tick.
+  if(ticket::localSelector()&&!devTest&&!ticket::token){abortMission("No reservation");return;}
+  if(ticket::localSelector()&&ticket::token&&!devTest){
+   // The local reservation is authoritative even when the view needs another tick.
    if(!ticket::valid()||ticket::kind>2||(quick::commit>=0&&U(quick::commit)!=ticket::kind)){
-    abortMission("WCB choice mismatch");return;
+    abortMission("local choice mismatch");return;
    }
    quick::commit=int(ticket::kind);
   }
@@ -715,12 +717,12 @@ void observe(P p,P c,double t){
   record("spectator enter speed=%g max=%.2f",mem<float>(base+0x2f4ba38),cfg.MaximumSpectatorTime);
  }else restore("confirmed");
  if(!view.active&&(own.cam||own.locked||own.slow)){abortMission("restore incomplete");targetFailure("A15 restore incomplete");return;}
- charged=!ticket::linked()&&!testMode&&!cfg.linked&&!(cfg.Enabled&&cfg.UnlimitedSupport)&&progress.charges>0;
+ charged=!ticket::localSelector()&&!testMode&&!cfg.linked&&!(cfg.Enabled&&cfg.UnlimitedSupport)&&progress.charges>0;
  if(!testMode){
   priorCooldown=progress.until;
   if(charged)--progress.charges;
   if(standalone::local)progress.until=priorCooldown;
-  else if(standalone::external||cfg.linked||(cfg.Enabled&&cfg.BypassCooldown))progress.until=t+cfg.supportDelay;
+  else if(cfg.linked||(cfg.Enabled&&cfg.BypassCooldown))progress.until=t+cfg.supportDelay;
   else progress.until=t+cfg.Cooldown;
  }
  strike.arm(approved.slots[0].pos,t,testMode);strike.incomingQueued=false;strike.plan=approved;draft={};
@@ -827,9 +829,9 @@ void barrage(P p,double t){
  rejection="";
  if(hit&&!strike.preview){
   excludedUntil=t+2;
-  if(!ticket::valid()){abortMission("stale WCB");return;}
+  if(!ticket::valid()){abortMission("expired local reservation");return;}
   hit=fire(ground,own.world,explosion());
-  if(hit&&!ticket::begin()){abortMission("WCB commit failed");return;}
+  if(hit&&!ticket::begin()){abortMission("local commit failed");return;}
  }
  strike.warned=false;
  if(!hit)targetFailure(*rejection?rejection:rayReason,strike.index+1);
@@ -878,17 +880,8 @@ struct Preview513 {
   return enabled&&press&&!remote&&allow&&!occupied;
  }
 } preview513;
-struct CameraNotice{
- ~CameraNotice(){
-  static uint64_t shown{};
-  uint64_t current=(own.cam||own.active||view.active||raven.running())?ticket::token:0;
-  if(current!=shown&&ticket::api&&ticket::token)ticket::api(current?8:9,ticket::kind,ticket::token);
-  shown=current;
- }
-};
 void tick(){
  if(manual510::enabled){manual510::monitor.run(now());return;}
- CameraNotice notice;
  double t=now();terminal::session.poll(t);own.verifyReturn();audit.check(t);
  if(ready)releaseAudit.poll(t);
  int test=cfg.DevTests&&ready&&foreground()?testEdge():0;
@@ -911,7 +904,7 @@ void tick(){
   if(defaultBefore!=cfg.DefaultSupport)standalone::bank.selected=cfg.DefaultSupport;
   if(key!=cfg.RequestKey){trigger.armed=false;trigger.releaseSince=t;}
  }
- if(test&&!ticket::linked()&&idle&&!battery.running()&&!trigger.blocked&&cfg.Master){
+ if(test&&!ticket::localSelector()&&idle&&!battery.running()&&!trigger.blocked&&cfg.Master){
   record("TEST %02d requested",test);
   if(contextError(player(),camera(),ptr(0x30e8930)))return;
   if(test<=3){standaloneFlight(test,t);return;}
@@ -923,16 +916,16 @@ void tick(){
  bool remote=quick::queued;quick::queued=false;
  if(idle&&battery.running()&&ticket::token&&ticket::valid())remote=true;
  double inputStartRC=rc::enabled?now():0.;
- bool pressedH=!standalone::external&&!ticket::linked()&&held(cfg.RequestKey);
+ bool pressedH=!ticket::localSelector()&&held(cfg.RequestKey);
  bool edge=pressedH&&!trigger.down;
  bool focused=!edge||foreground();
  if(!remote&&idle&&!battery.running()&&ticket::token){ticket::close();quick::commit=-1;}
  if(edge&&(!focused||!idle||!ready)&&t-trigger.lastReport>=1)
   record("[INPUT] foreground=%d ready=%d idle=%d strike=%d pending=%d cleanup=%d terminal=%d",focused,int(ready.load()),idle,strike.active,pending.p!=0,own.locked||own.cam||own.slow,terminal::session.busy());
  bool modelTest=probe!=0;
- bool request=!ticket::linked()&&trigger.sample(t,pressedH,idle&&ready&&focused&&!modelTest);
- // WCB owns both the hold and release. Standalone requests also start on release.
- if(ticket::linked()||remote){
+ bool request=!ticket::localSelector()&&trigger.sample(t,pressedH,idle&&ready&&focused&&!modelTest);
+ // Local selector submits on release.
+ if(ticket::localSelector()||remote){
   request=false;preview513.waiting524=false;
  }else if(preview513.releaseOnly524){
   if(!idle||!ready||dead||trigger.blocked||modelTest||held(cfg.exitKey)||
@@ -943,12 +936,12 @@ void tick(){
  }
  bool previewH=preview513.local(request,remote,cfg.Master&&!dead&&!test,battery.running()||ticket::token);
  if(rc::enabled){
-  if((edge&&idle&&focused&&!ticket::linked())||(remote&&!pressedH&&t>rc::until))rc::triggerRC(quick::commit);
+  if((edge&&idle&&focused&&!ticket::localSelector())||(remote&&!pressedH&&t>rc::until))rc::triggerRC(quick::commit);
  
   if(edge||remote||request)rc::span("input",inputStartRC,now());
 
  }
- if(edge||remote)record("[WFS][ROUTE] key=%d localEdge=%d sampled=%d preview=%d remote=%d linked=%d mask=%u idle=%d focused=%d blocked=%d",cfg.RequestKey,edge,request,previewH,remote,ticket::linked(),U(ticket::flags&7),idle,foreground(),trigger.blocked);
+ if(edge||remote)record("[WFS][ROUTE] key=%d localEdge=%d sampled=%d preview=%d remote=%d linked=%d mask=%u idle=%d focused=%d blocked=%d",cfg.RequestKey,edge,request,previewH,remote,ticket::localSelector(),U(ticket::flags&7),idle,foreground(),trigger.blocked);
  if(previewH){request=false;modelTest=true;}
  if(probe==6){
   if(pending.p&&terminal::session.awaiting&&terminal::session.native)terminal::session.confirmed=true;
@@ -958,24 +951,24 @@ void tick(){
   terminal::session.toggleOff=true;return;
  }
  if(idle&&!battery.running()&&recovery4::route>=0)recovery4::clear();
- if(recovery4::scenario&&keys.pollKey(VK_F6)&&idle&&ready&&!ticket::linked()&&!battery.running()&&!trigger.blocked&&foreground()&&held(VK_CONTROL)&&held(VK_SHIFT)&&!held(cfg.exitKey)){
+ if(recovery4::scenario&&keys.pollKey(VK_F6)&&idle&&ready&&!ticket::localSelector()&&!battery.running()&&!trigger.blocked&&foreground()&&held(VK_CONTROL)&&held(VK_SHIFT)&&!held(cfg.exitKey)){
   recovery4::route=array{0,0,1,2,0,2}[recovery4::scenario];
   request=true;modelTest=false;previewH=false;probe=0;
  }
- if(ticket::linked())request=remote&&ticket::valid()&&idle&&ready&&!dead&&!trigger.blocked&&foreground();
+ if(ticket::localSelector())request=remote&&ticket::valid()&&idle&&ready&&!dead&&!trigger.blocked&&foreground();
 
  int fast=gunship::directKey();
  if(idle&&!battery.running()&&ready){
-  bool hot=!standalone::external&&!ticket::linked()&&gs.Enable&&fast&&fast!=cfg.RequestKey&&fast!=cfg.RecoveryKey&&fast!=cfg.exitKey&&keys.pollKey(fast)&&foreground();
+  bool hot=!ticket::localSelector()&&gs.Enable&&fast&&fast!=cfg.RequestKey&&fast!=cfg.RecoveryKey&&fast!=cfg.exitKey&&keys.pollKey(fast)&&foreground();
   if((remote||!modelTest)&&(request||hot)){raven.direct=hot||quick::commit==2||recovery4::route==2;if(hot)quick::commit=-1;raven.batteryDenied=false;request=true;}
  }
  if(request&&!test){
-  rc::Scope bridgeRC("wcb_status");devTest=0;ticket::refresh();record("WFS H bridge=%d flags=%llu",ticket::api!=nullptr,ticket::flags);
-  if(ticket::linked()&&(!(ticket::flags&7)||(raven.direct&&!ticket::has(2)))){
-   notify("WFS - No support ticket");raven.direct=false;return;
+  devTest=0;ticket::refresh();
+  if(ticket::localSelector()&&(!ticket::valid()||!ticket::has(int(ticket::kind)))){
+   notify("WFS - No support ticket");abortMission("local reservation unavailable");return;
   }
  }
- if(request&&recovery4::route<0&&!ticket::linked()&&!gs.Menu&&cfg.DefaultSupport==2&&gs.Enable)raven.direct=true;
+ if(request&&recovery4::route<0&&!ticket::localSelector()&&!gs.Menu&&cfg.DefaultSupport==2&&gs.Enable)raven.direct=true;
  if(request&&raven.direct&&raven.wait(t)){
   hud.say(L"건십 재호출 대기 "+to_wstring(raven.wait(t))+L"초");request=false;raven.direct=false;
  }
@@ -987,8 +980,8 @@ void tick(){
  }
  else if(battery.running()||(request&&!raven.direct&&progress.available(t))){
   bool checking=battery.running();request=battery.request(t,request);
-  if(ticket::linked()&&!request&&!battery.running()){ticket::close(true);quick::commit=-1;}
-  if(!ticket::linked()&&checking&&!request&&!battery.running()&&gs.Enable&&gs.Menu&&foreground()&&!held(cfg.exitKey)){
+  if(ticket::localSelector()&&!request&&!battery.running()){ticket::close(true);quick::commit=-1;}
+  if(!ticket::localSelector()&&checking&&!request&&!battery.running()&&gs.Enable&&gs.Menu&&foreground()&&!held(cfg.exitKey)){
    raven.batteryDenied=true;request=true;
   }
  }
@@ -1068,7 +1061,6 @@ void tick(){
   lock_guard g(eventLock);
   if(raven.combat()&&!deaths.empty()&&t-raven.lastShot<1.5)raven.confirmed=t+.4;
   for(auto info:deaths){
-   if(standalone::external)continue;
    bool fresh=standalone::local?progress.firstDeath(info.id,t):progress.kill(info.id,t);
    if(!fresh)continue;
    auto id=info.id;
@@ -1103,7 +1095,7 @@ void tick(){
  if(!announced&&t>=statusAt){
   statusAt=t+1;
   if(accessible(p,0x100)&&mem<P>(p,0xf0)&&accessible(u,0x1f8)&&!mem<U>(u,0x1e0)&&!mem<U>(u,0x1e4)&&!mem<U>(u,0x1f0)){
-   announced=true;notify("Plugin initialized - WFS 5.0.0 Standalone - Dedicated terminal");
+   announced=true;notify("Plugin initialized - WFS 5.0.1 Hotfix PDA-R3 - Dedicated terminal");
   }
  }
  if(ping)notify("Hotkey detected");
@@ -1119,12 +1111,16 @@ void tick(){
  bool starting=!busy&&(request||preview||pending.p);
  if(pending.p&&terminal::session.native){
   auto& probeSession=terminal::session;
-  if(ticket::token&&!ticket::valid()){abortMission("WCB reservation lost");return;}
+  if(ticket::token&&!ticket::valid()){abortMission("local reservation lost");return;}
   if(held(cfg.exitKey)){abortMission("PDA cancelled");return;}
   auto result=probeSession.update(p,t);
   if(result==terminal::Result::Wait)return;
   if(result==terminal::Result::TestDone){abortMission("PDA test complete");return;}
-  if(probeSession.localPreview513||result!=terminal::Result::Enter||probeSession.flow.test){abortMission("PDA gate rejected");return;}
+  if(probeSession.localPreview513||result!=terminal::Result::Enter||probeSession.flow.test){
+   call501.log("Returning","PDA",probeSession.problem?probeSession.problem:"PDA gate rejected");abortMission("PDA gate rejected");return;
+  }
+  call501.bypassed=probeSession.carrierMiss;
+  call501.completed=!probeSession.carrierMiss;
  }
  double availRC=rc::enabled&&starting?now():0.;
  if(const char* reason=contextError(p,c,u)){
@@ -1146,7 +1142,7 @@ void tick(){
   rc::span("validation",availRC,now());
   if(!pending.p){
    if(!idle||phase!=Phase::Idle||trigger.blocked||terminal::pipMenu())return;
-   if(request&&ticket::linked()&&raven.direct&&quick::commit<0)quick::commit=2;
+   if(request&&ticket::localSelector()&&raven.direct&&quick::commit<0)quick::commit=2;
    if(request&&quick::commit>=0&&!ticket::reserve(quick::commit)){abortMission("quick reserve failed");return;}
    ++sessionId;
    transition(Phase::Requesting,request?"H edge":"diagnostic edge");
@@ -1158,9 +1154,20 @@ void tick(){
    pending={p,c,mem<P>(c,0x28),mem<P>(p,0xb8),cameraTest?Mode::cameraOnly:targetTest?Mode::targetOnly:Mode::full,sessionId.load()};
    recovery4::start=t;recovery4::id=ticket::token;recovery4::kind=ticket::token?int(ticket::kind):recovery4::route;
    record("[WFS_SESSION] request=%llu type=%d test=%d",recovery4::id,recovery4::kind,recovery4::scenario);
-   if(request&&standalone::opt.pda&&!devTest&&pending.mode==Mode::full&&(recovery4::route<0||recovery4::scenario>=4)){
-    record("[WFS_TERMINAL] begin");terminal::session.begin(p,c,t);
+   if(request&&standalone::opt.pda&&!standalone::opt.bypass&&!devTest&&pending.mode==Mode::full&&(recovery4::route<0||recovery4::scenario>=4)){
+    terminal::Equipped507 snapshot501{};
+    if(terminal::opt.equipmentFree&&!terminal::opt.tests&&!snapshot501.read(p,true)){
+     // Same continuation as PDA off, before any input layer, prop or weapon command.
+     record("[WFS_TERMINAL] request=%llu PDA bypass reason=%s direct targeting",ticket::token,snapshot501.fault);
+     call501.bypassed=true;
+     call501.log("Preparing","PDA_Preflight",snapshot501.fault);
+    }else{
+     record("[WFS_TERMINAL] begin");terminal::session.begin(p,c,t);
+     call501.animation=terminal::session.native;
+     call501.log("Animating");
+    }
    }
+   else if(request&&standalone::opt.bypass){call501.bypassed=true;call501.log("Preparing","None","diagnostic_bypass");}
    trigger.report("queued",t,true);
    record("05 queued mode=%d state=%p cell=%p",int(pending.mode),(void*)pending.state,(void*)pending.cell);return;
   }
@@ -1179,6 +1186,7 @@ void tick(){
   record("06 executing mode=%d main=%lu",int(q.mode),gameThread);
   rc::Scope camRC("camera_entry");beginObservation(p,c,q.mode,t);
   if(own.active&&terminal::session.id==q.id)terminal::session.entered(now());
+  if(ticket::token){call501.camera=own.active;call501.log(own.active?"Targeting":"Returning");}
   record("[WFS_CAMERA] active=%d state=%d session=%u",own.active,int(phase),q.id);
  }else if(own.active)observe(p,c,t);
  bool hadStrike=strike.active;
@@ -1301,34 +1309,10 @@ void CALLBACK fallback(HWND,UINT,UINT_PTR,DWORD){
   completed521=now();
  }
 }
-extern "C" {
-// V3 handshake and on-demand submission. No polling by either HUD.
-__declspec(dllexport) uint64_t WFS_RequestV3(U op,U type,uint64_t id) noexcept{
+static uint64_t submitLocal(U type,uint64_t id) noexcept{
  if(manual510::enabled||!settings||!ready||GetCurrentThreadId()!=gameThread)return 0;
- #ifndef WFS_TEST
- if(!standalone::external&&(!standalone::submitting||op!=1))return 0;
-#endif
- if(op==10){
-  // WCB 095 capability and availability probe. Never transfers input ownership.
-  U mask=cfg.Master&&cfg.Overlay&&cfg.HUD&&cfg.prisma?(1u|(cfg.Air?2u:0u)|(gs.Enable?4u:0u)):0;
-  P who=player(), cell=accessible(who,0x140)?mem<P>(who,0xb8):0;
-  bool inside=accessible(cell,0xd8)&&(mem<BYTE>(cell,0x40)&1);
-  bool busy=ticket::token||quick::queued||terminal::session.busy()||phase!=Phase::Idle||own.active||own.cam||own.slow||own.locked||strike.active||pending.p||battery.running()||raven.running();
-  return 0x9500000000000000ull|mask|(inside?8:0)|(busy?16:0)|(ticket::linked()?32:0)|
-     (uint64_t(clamp(int(ceil(progress.until-now())),0,65535))<<8)|(uint64_t(clamp(int(raven.wait(now())),0,65535))<<24);
- }
- if(op==0){
-  if(!id){ticket::close();ticket::handshake=false;ticket::flags=0;ticket::api=nullptr;return 0;}
-  if(!cfg.Master||!cfg.Overlay||!cfg.HUD||!cfg.prisma||(!ticket::linked()&&(phase!=Phase::Idle||terminal::session.busy()||own.cam||strike.active||pending.p)))return 0;
-  preview513.waiting524=false;
-  ticket::handshake=true;
-  ticket::refresh();
-  if(!ticket::linked()){ticket::handshake=false;return 0;}
-  record("[WCBIntegration] IntegrationVersion=3 ExternalInputMode=1");
-  return 128|(cfg.Master?(1u|(cfg.Air?2u:0u)|(gs.Enable?4u:0u)):0u);
- }
- if(op!=1||!ticket::linked()||!id||type>2){record("[RC1] WCB rejected op=%u linked=%d kind=%u token=%llu",op,ticket::linked(),type,id);return 0;}
- rc::Scope reservationRC("wcb_reservation");
+ if(!ticket::localSelector()||!id||type>2)return 0;
+ rc::Scope reservationRC("local_reservation");
  if(rc::enabled)record("[RC1] selection=%u token=%llu flags=%llu",type,id,ticket::flags);
  if(ticket::token==id&&ticket::kind==type)return 1;
  if(ticket::token||quick::queued||terminal::session.busy()||phase!=Phase::Idle||own.active||own.cam||own.slow||own.locked||strike.active||pending.p||battery.running()||raven.running()){
@@ -1337,24 +1321,28 @@ __declspec(dllexport) uint64_t WFS_RequestV3(U op,U type,uint64_t id) noexcept{
  if(!cfg.Master||!cfg.Overlay||!cfg.HUD||!cfg.prisma||dead||trigger.blocked||!foreground()||(type==1&&!cfg.Air)||(type==2&&!gs.Enable)){
   record("[WFS_REQUEST] Rejected disabled/dead=%d blocked=%d foreground=%d",int(dead.load()),trigger.blocked,foreground());return 3;
  }
- auto p=player();if(auto reason=contextError(p,camera(),ptr(0x30e8930))){record("[WFS_REQUEST] Rejected %s",reason);return 4;}
+ auto p=player();
+ call501.playerOK=accessible(p,0x140)?1:0;
+ if(call501.playerOK&&accessible(mem<P>(p,0xb8),0xd8))call501.outside=exterior(mem<P>(p,0xb8))?1:0;
+ if(auto reason=contextError(p,camera(),ptr(0x30e8930))){record("[WFS_REQUEST] Rejected %s",reason);call501.log("Idle","Context",reason);return call501.outside==0?8:4;}
  int cd=standalone::local?standalone::bank.wait(type,now()):type==2?raven.wait(now()):int(ceil(progress.until-now()));
  if(cd>0){record("[WFS_REQUEST] Rejected id=%llu type=%u cooldown=%d",id,type,cd);return 256+min(cd,65535);}
  ticket::refresh();
- if(!ticket::linked()||!ticket::has(type)||!ticket::api(6,type,id)){record("[WFS_REQUEST] Rejected reservation flags=%llu",ticket::flags);return 0;}
+ if(!ticket::localSelector()||!ticket::has(type)||!standalone::provider(6,type,id)){record("[WFS_REQUEST] Rejected reservation flags=%llu",ticket::flags);return 0;}
  ticket::kind=type;ticket::token=id;ticket::started=false;
  quick::commit=int(type);quick::queued=true;
- record("[WFS_INTEGRATION] Accepted type=%u request=%llu",type,id);
- record("[WFS_REQUEST] WFS RequestV3 accepted kind=%u id=%llu",type,id);
+ record("[WFS_LOCAL] Accepted type=%u request=%llu",type,id);
+ record("[WFS_REQUEST] local request accepted kind=%u id=%llu",type,id);
  return 1;
 }
-__declspec(dllexport) constinit Metadata F4SEPlugin_Version{1,0x05000000,"WastelandFireSupport","WFS"};
+extern "C" {
+__declspec(dllexport) constinit Metadata F4SEPlugin_Version{1,0x05000102,"WastelandFireSupport","WFS"};
 __declspec(dllexport) bool F4SEPlugin_Load(const API* a){
  if(!a)return false;
  wchar_t docs[MAX_PATH]{};
  if(FAILED(SHGetFolderPathW(nullptr,CSIDL_PERSONAL,nullptr,0,docs))||wcslen(docs)>MAX_PATH-64)return false;
  swprintf_s(logPath,L"%ls\\My Games\\Fallout4\\F4SE\\WastelandFireSupport.log",docs);
- record("01 WFS 5.0.0 Standalone Tactical Terminal runtime=%08X expected=%08X editor=%u f4se=%08X",a->runtime,runtime,a->editor,a->se);
+ record("01 WFS 5.0.1 Hotfix PDA-R3 Tactical Terminal runtime=%08X expected=%08X editor=%u f4se=%08X",a->runtime,runtime,a->editor,a->se);
  if(a->editor||a->runtime!=runtime||!a->query||!a->handle){record("01 unsupported runtime or incomplete F4SE interface");return false;}
  static Config conf;settings=&conf;
  recovery4::scenario=int(GetPrivateProfileIntA("Core","Test",0,".\\Data\\F4SE\\Plugins\\WFS_RC4.ini"));
@@ -1389,7 +1377,7 @@ __declspec(dllexport) bool F4SEPlugin_Load(const API* a){
  record("[WFS][MANUAL] active=%d grant=%d compare=%d",manual510::enabled,manual510::grant,manual510::compare);
  record("[WFS][INPUT] Ctrl tests VK=%d,%d,%d,%d,%d confirm=%d recovery=%d",terminal::opt.testKeys[0],terminal::opt.testKeys[1],terminal::opt.testKeys[2],terminal::opt.testKeys[3],terminal::opt.testKeys[4],terminal::opt.testKeys[5],cfg.RecoveryKey);
  record("[WFS][TERMINAL] dedicated=%d debug=%d timeControl=%d",terminal::opt.dedicated,terminal::opt.tests,cfg.TimeScale);
- record("02 WFS 5.0.0 Standalone Tactical Terminal runtime=%08X f4se=%08X base=%p diag=%d camera=%d time=%d input=%d voice=%d hud=%d mouse=%d ray=%d",a->runtime,a->se,(void*)base,cfg.Diagnostics,cfg.Camera,cfg.TimeScale,cfg.InputBlock,cfg.Voice,cfg.HUD,cfg.Mouse,cfg.Raycast);
+ record("02 WFS 5.0.1 Hotfix PDA-R3 Tactical Terminal runtime=%08X f4se=%08X base=%p diag=%d camera=%d time=%d input=%d voice=%d hud=%d mouse=%d ray=%d",a->runtime,a->se,(void*)base,cfg.Diagnostics,cfg.Camera,cfg.TimeScale,cfg.InputBlock,cfg.Voice,cfg.HUD,cfg.Mouse,cfg.Raycast);
 
  record("03 input polling registered wristTask=%d timer=%llu error=%lu H=%d ping=%d camera=%d target=%d add=%d recovery=%d debug=%d dry=%d",wristQueue516,timer,timer?0:GetLastError(),cfg.RequestKey,cfg.PingKey,cfg.PreviewKey,cfg.TargetKey,cfg.ChargeKey,cfg.RecoveryKey,cfg.Enabled,cfg.DryRun);
  return true;

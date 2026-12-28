@@ -16,8 +16,8 @@ for i in range(count):
  sections.append((name.rstrip(b'\0').decode(),start,start+size,struct.unpack_from('<I',exe,h+36)[0]))
 src=(root/'engine.h').read_text(encoding='utf8')
 pairs={int(i):int(v,16) for i,v in re.findall(r'\{(\d{7}),(0x[\da-f]+)\}',src)}
-assert len(pairs)==43
-calls=set(int(x,16) for x in re.findall(r'call<[^>]+>\((0x[0-9a-f]+)',src+''.join((root/f).read_text(encoding='utf8') for f in ['inventory509.h','terminal.h','gesture.h','rocket.h','plugin.cpp','gunship.h','cinematic.h','reinforcement.h','weapon.h','pose41.inc','range41.h','contacts41.h'])))
+assert len(pairs)==44
+calls=set(int(x,16) for x in re.findall(r'call<[^>]+>\((0x[0-9a-f]+)',src+''.join((root/f).read_text(encoding='utf8') for f in ['visual519.inc','inventory509.h','terminal.h','gesture.h','rocket.h','plugin.cpp','gunship.h','cinematic.h','reinforcement.h','weapon.h','pose41.inc','range41.h','contacts41.h'])))
 calls.update([0x16c8570,0x1a80320,0x9893f0,0x167c1e0,0x10223d0]) # FreeCameraState Update virtual target
 assert calls<=set(pairs.values())
 for i,rva in pairs.items():

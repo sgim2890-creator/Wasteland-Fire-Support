@@ -70,8 +70,13 @@ void mockUnlock509(P){--readDepth509;}
 P simKey508(P* dest,const char* name){return *dest=P(name);}
 bool simNoMenu508(P,P){return false;}
 bool simNoArmor508(P){return false;}
+P leasedCarrier3{};
+P lookupCarrier3(U id3){return leasedCarrier3&&mem<U>(leasedCarrier3,0x14)==id3?leasedCarrier3:0;}
+P mockSceneNode3(P node3){return node3;}
 __declspec(noinline) P simulated(P r){
+
  switch(r){
+ case 0x311b80:return P(lookupCarrier3);
  case 0x1659400:return P(mockRead509);
  case 0x16596d0:return P(mockUnlock509);
  case 0x167c1e0:return P(simKey508);
@@ -99,7 +104,7 @@ __declspec(noinline) P simulated(P r){
  case 0x16688c0:return P(newLayer);
  case 0x166ad20:return P(releaseLayer);
  case 0x165bae0:return P(timeChange);
- default:abort();
+ default:fprintf(stderr,"missing simulated RVA %llx\n",r);abort();
  }
 }
 bool rayTest(){
@@ -549,7 +554,6 @@ int exerciseMission(){
 #include "tests/extended41.inc"
 #include "tests/raven.inc"
 #include "tests/recovery4.inc"
-#include "tests/probe95.inc"
 #include "tests/standalone.inc"
 #include "tests/restore411.inc"
 #include "tests/lease508.inc"
@@ -647,6 +651,7 @@ int exerciseMission(){
 }
 Save saved;int reads;
 int main(int argc,char** argv){
+ setvbuf(stdout,nullptr,_IONBF,0);
  Config c;settings=&c;c.Camera=c.TimeScale=c.InputBlock=c.Voice=c.Raycast=1;
  benchmarkMode=argc==2&&!strcmp(argv[1],"--benchmark");
  if(argc==2&&(!strcmp(argv[1],"--dub")||!strcmp(argv[1],"--dub-silent"))){
@@ -765,7 +770,7 @@ int main(int argc,char** argv){
  auto lib=LoadLibraryA(argv[1]);CHECK(lib);
  auto loadfn=(decltype(&F4SEPlugin_Load))GetProcAddress(lib,"F4SEPlugin_Load");
  auto metadata=(Metadata*)GetProcAddress(lib,"F4SEPlugin_Version");
- CHECK(loadfn&&metadata&&metadata->plugin==0x05000000&&metadata->versions[0]==runtime);
+ CHECK(loadfn&&metadata&&metadata->plugin==0x05000102&&metadata->versions[0]==runtime);
  CHECK(!loadfn(nullptr));
  CHECK(!bind("nonexistent.bin"));
  for(U i=1;i<=24;i++){CHECK(progress.kill(i,i));CHECK(!progress.kill(i,i));}

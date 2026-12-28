@@ -1,47 +1,19 @@
-**Install with MO2 / MO2 설치 파일 — Wasteland-Fire-Support-v5.0.0.zip**
+## Critical Hotfix · 긴급 수정
 
-Use the attached archive and verify it with SHA256SUMS.txt. GitHub's Source code archives are for development. 자동 생성된 Source code 대신 위 설치 파일을 받으세요.
+The player confirmed support calls working in the PDA-R3 build. The installer preserves the tested DLL 5.0.1.2. It contains all WFS assets.
 
-## Tactical Terminal Update
+- Fixed rejected calls with multiple equipped weapon entries. The visual PDA tracks the entire set and detects replacements.
+- Resolve the quest's PDA by its reference ID, with the cell list as a fallback. If the model cannot be resolved before holstering, WFS can continue to targeting after verified cleanup.
+- Removed legacy external input ownership and ticket callbacks. WFS handles H, wheel selection, costs and cancellation locally. Scoring off skips payment. Enabled scoring charges points or a support ticket.
+- Added request diagnostics to WastelandFireSupport.log.
 
-- Call while moving with first-person PDA animation, weapon holster/draw transitions, LCD feedback, new control sounds and Korean radio.
-- Hold H, scroll and release. Standalone HUD, score popups, kill bonuses, per-support tickets and persistent cooldowns work without WCB. Free calls are the default. Korean MCM offers six policies including optional WCB.
-- Direct artillery and Vertibird runs, or enter a gunship with a cinematic, multiple optics, a 33 mm cannon and reinforcements.
-- Improved camera and time restoration, input ownership, duplicate charge protection and audio caching. Artillery approval skips the omitted loading sound.
+기존 포격 호출 중단 문제를 수정했습니다. 여러 장비를 함께 추적하고 PDA 참조를 직접 조회합니다. WFS가 선택과 비용을 독립 처리합니다. 기존 연동 설정 5는 독립 자유 호출로 처리합니다. 무료 호출은 점수 시스템을 끄세요. 재사용 대기시간은 별도입니다.
 
-## Installation order and downloads
+### Install · 설치
+Use Fallout 4 1.11.240.0, [F4SE 0.7.9](https://f4se.silverlock.org/), [Address Library](https://www.nexusmods.com/fallout4/mods/47327) and [Prisma UI F4](https://www.nexusmods.com/fallout4/mods/105454). [MCM](https://www.nexusmods.com/fallout4/mods/21497) is optional.
 
-Use **Steam Fallout 4 1.11.240.0 on Windows x64**. Install in this order. Dependencies are separate downloads.
+Back up the save, F4SE co-save and settings. Disable old versions and patches, then install **Wasteland-Fire-Support-v5.0.1.zip** in MO2. Enable WFS_Support.esp, WFS_Terminal.esp and WFS_Free.esp. Launch via F4SE. Hold H and scroll to choose, then release.
 
-| Order | Component | Requirement and verified version |
-| --- | --- | --- |
-| 1 | [F4SE](https://f4se.silverlock.org/) | **Required.** Use build 0.7.9 for this runtime. Install the loader in the game folder as directed by F4SE. WFS requires messaging and serialization. |
-| 2 | [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327?tab=files) | **Required.** Enable the 1.11.240 database in MO2. WFS checks 43 entries in F4SE/Plugins/version-1-11-240-0.bin at load. |
-| 3 | [Prisma UI F4](https://www.nexusmods.com/fallout4/mods/105454?tab=files) | **Required for the HUD, PDA display and full support controls.** Install the full framework in MO2. WFS requests API V1. The reference archive is labeled 2.2.1.4 and the running plugin reports 2.2.0.0. No numeric minimum for Prisma is enforced. |
-| 4 | [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497?tab=files) | **Optional, recommended** for in-game settings. Use the 1.11.240 file. The menu declares minMcmVersion 2. Without MCM, WFS reads any existing overrides or uses defaults. |
-| 5 | Wasteland Fire Support | Install the MO2 archive. WCB is optional and only needed for WCB integration. All three WFS plugins have Fallout4.esm as their sole master. Launch through F4SE. |
+세이브와 F4SE 동반 파일, 설정을 백업하고 구버전과 패치를 비활성화하세요. 위 설치 ZIP만 새 모드로 설치하고 ESP 세 개를 켜세요. GitHub Source code 압축은 개발용입니다. 이전 설치본은 필요 없습니다. 모든 무기 조합에서의 PDA 출력은 미검증입니다.
 
-Back up saves and settings. Replace the old installation, enable all three WFS plugins and test on a copied save. Legacy WCB takes over support input and scoring.
-
-## 주요 변경
-
-- 이동 중 양손으로 전술 PDA를 조작합니다. 무기 수납과 복귀, 액정, 조작음과 한국어 무전이 연결됩니다.
-- H를 누른 채 휠로 선택하고 놓아 호출합니다. WCB 없이 독립 HUD와 점수 팝업, 처치 보너스, 지원별 호출권과 대기시간 저장을 이용할 수 있습니다. 기본 자유 호출을 포함해 한국어 MCM에서 여섯 방식을 선택합니다.
-- 야포와 편대 기총소사에 건십 진입 영상, 시야 전환, 33mm 기관포와 증원군을 더했습니다.
-- 카메라와 시간 복구, 입력 중복 방지, 호출권 차감과 음원 캐싱을 개선했습니다. 별도 장전음 없이 야포 승인이 진행됩니다.
-
-## 설치 순서와 공식 다운로드
-
-**Windows x64, Fallout 4 Steam 1.11.240.0** 기준입니다. 선행 모드는 별도 다운로드가 필요합니다.
-
-| 순서 | 구성 요소 | 필요 여부와 확인 버전 |
-| --- | --- | --- |
-| 1 | [F4SE](https://f4se.silverlock.org/) | **필수** · 해당 런타임용 0.7.9를 사용하세요. 공식 안내에 따라 게임 폴더에 로더를 설치합니다. WFS는 메시지와 저장 인터페이스를 사용합니다. |
-| 2 | [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327?tab=files) | **필수** · 1.11.240용을 MO2에서 켭니다. 시작 시 F4SE/Plugins/version-1-11-240-0.bin의 주소 43개를 검사합니다. |
-| 3 | [Prisma UI F4](https://www.nexusmods.com/fallout4/mods/105454?tab=files) | **HUD·PDA 액정·전체 지원 조작에 필수** · MO2에 프레임워크 전체를 설치하세요. API V1을 사용합니다. 확인한 설치 파일 표기는 2.2.1.4, 실행 로그는 2.2.0.0입니다. 특정 최소 버전 번호를 강제하지 않습니다. |
-| 4 | [Mod Configuration Menu](https://www.nexusmods.com/fallout4/mods/21497?tab=files) | **선택 권장** · 게임 내 설정 메뉴는 1.11.240용을 사용하세요. 메뉴의 minMcmVersion은 2입니다. 미설치 시 기존 설정 파일이 있으면 읽고 없으면 기본값을 씁니다. |
-| 5 | Wasteland Fire Support | MO2로 설치합니다. WCB는 연동할 때만 필요합니다. WFS 플러그인 3개의 마스터는 Fallout4.esm 하나입니다. F4SE로 실행하세요. |
-
-세이브와 설정을 백업하고 구버전을 교체한 뒤 WFS 플러그인 3개를 켜세요. 세이브 복사본으로 먼저 확인하세요. 구형 WCB 동시 사용 시 입력과 점수는 WCB가 관리합니다.
-
-[English](https://github.com/sgim2890-creator/Wasteland-Fire-Support/blob/main/README.md) · [한국어](https://github.com/sgim2890-creator/Wasteland-Fire-Support/blob/main/README_KO.md)
+SHA-256 `280ae012d69cb9bd9a83d9bee34abab02f9ddb40f18e4f7ef8887b65a04d2d8b`

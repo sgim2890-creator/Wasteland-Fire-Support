@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(WastelandFireSupport VERSION 5.0.0 LANGUAGES CXX RC)
+project(WastelandFireSupport VERSION 5.0.1 LANGUAGES CXX RC)
 if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
  message(FATAL_ERROR "MSVC x64 required")
 endif()

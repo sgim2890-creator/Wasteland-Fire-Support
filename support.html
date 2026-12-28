@@ -253,7 +253,7 @@ function supportHUD(s){
  }
  lastRequest95=s.requestID||0;
  if(s.error&&s.rev!==lastErrorRev){
-  lastErrorRev=s.rev;toast.textContent=['','WFS 연결 대기','지원 진행 중','지원 불가','위치 확인','호출권 부족','재사용 대기','호출 실패','야외에서만 호출 가능'][s.error]||'UNAVAILABLE';
+  lastErrorRev=s.rev;toast.textContent=['','WFS 연결 대기','지원 진행 중','지원 불가','위치 확인','호출권 부족','재사용 대기','호출권 검증 실패','실외에서만 호출 가능','지원 점수 부족'][s.error]||'UNAVAILABLE';
   toast.hidden=false;clearTimeout(alertTimer);alertTimer=setTimeout(()=>toast.hidden=true,1800)
  }
  revision=s.rev;clearTimeout(hiddenTimer);

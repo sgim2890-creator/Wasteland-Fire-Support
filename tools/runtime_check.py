@@ -29,5 +29,5 @@ if len(sys.argv)>2:
  refs={(int(i),int(x,16)) for i,x in re.findall(r'\{(\d+),(0x[0-9A-Fa-f]+)\}',code.split('Addr ids[]=')[1].split('};')[0])}
  assert struct.unpack_from('<Q',raw)[0]*16+8==len(raw)
  missing=refs.difference(struct.iter_unpack('<QQ',raw[8:]))
- assert len(refs)==43 and not missing,missing
- print('PASS 43 WFS addresses match the installed Address Library')
+ assert len(refs)==44 and not missing,missing
+ print('PASS 44 WFS addresses match the installed Address Library')

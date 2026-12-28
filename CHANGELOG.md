@@ -1,3 +1,17 @@
+# v5.0.1 – Critical Hotfix
+
+## Critical Hotfix · 긴급 수정
+
+The player confirmed support calls working in the PDA-R3 build. The installer preserves the tested DLL 5.0.1.2. It contains all WFS assets.
+
+- Fixed rejected calls with multiple equipped weapon entries. The visual PDA tracks the entire set and detects replacements.
+- Resolve the quest's PDA by its reference ID, with the cell list as a fallback. If the model cannot be resolved before holstering, WFS can continue to targeting after verified cleanup.
+- Removed legacy external input ownership and ticket callbacks. WFS handles H, wheel selection, costs and cancellation locally. Scoring off skips payment. Enabled scoring charges points or a support ticket.
+- Added request diagnostics to WastelandFireSupport.log.
+
+기존 포격 호출 중단 문제를 수정했습니다. 여러 장비를 함께 추적하고 PDA 참조를 직접 조회합니다. WFS가 선택과 비용을 독립 처리합니다. 기존 연동 설정 5는 독립 자유 호출로 처리합니다. 무료 호출은 점수 시스템을 끄세요. 재사용 대기시간은 별도입니다.
+
+
 # v5.0.0 — Tactical Terminal Update
 
 

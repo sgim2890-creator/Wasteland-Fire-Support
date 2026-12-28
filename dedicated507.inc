@@ -165,8 +165,8 @@ void begin(P p,P c,double t,int testId=0){
 }
 bool restored(){
  Equipped507 current;
- if(!link.valid()||link.value(0)!=0||link.value(1)!=0||!current.read(actor))return false;
- if((visual519&&before.instance!=current.instance)||!before.matches(current)||((mem<U>(actor,0x134)>>1)&7)!=(native524&&stowed524?0u:weapon))return false;
+ if(!link.valid()||link.value(0)!=0||link.value(1)!=0||!current.read(actor,visual519))return false;
+ if((visual519&&!before.sameSet(current,true))||!before.matches(current)||((mem<U>(actor,0x134)>>1)&7)!=(native524&&stowed524?0u:weapon))return false;
  record("[WFS][RESTORE] VERIFIED form=%08X drawn=%d magazine=%s before=%u after=%u sameInstancePointer=%d mods=UNKNOWN favorites=UNKNOWN",
  current.form,((mem<U>(actor,0x134)>>1)&7)==3,before.magazine?"VERIFIED":"UNKNOWN",before.rounds,current.rounds,int(current.instance==before.instance));
  return true;
@@ -248,7 +248,9 @@ Result tick507(P p,double t){
   bool wait=unstable(weapon,gunState,mouse);
   if(!sawBusy||!wait||t-started>=1.25)record("[WFS][INPUT] action=%08X draw=%u gun=%u mouse=%d busy=%d",action,weapon,gunState,mouse,wait);
   if(wait){sawBusy=true;if(t-started<1.25)return Result::Wait;return stop("weapon busy: see INPUT",t);}
-  if(!before.read(p)||before.form==link.form)return stop("unsafe equipped stack",t);
+  if(!before.read(p,visual519))return stop(before.fault,t);
+  if(visual519)record("[WFS][PDA-R3] tracked WEAP entries=%u",before.count);
+  if(before.form==link.form)return stop("terminal already equipped",t);
   rc::Scope firstRC("input_layer_and_quest");
   if(!input.prepareLayer())return stop("input guard unavailable",t);
   if(!visual519||native524)input.layerMask&=~0x20u; // Preserve ready control during scripted draw. Combat remains blocked.
@@ -309,7 +311,7 @@ Result tick507(P p,double t){
   if(!restored()){
    if(t>=restoreLog512){
     restoreLog512=t+.35;
-    Equipped507 check512;bool valid512=check512.read(actor);
+    Equipped507 check512;bool valid512=check512.read(actor,visual519);
     record("[WFS][RESTORE] pending vm=%.0f request=%.0f valid=%d current=%08X original=%08X magKnown=%d rounds=%u expected=%u draw=%u expectedDraw=%u",link.value(1),link.value(0),valid512,check512.form,before.form,check512.magazine,check512.rounds,before.rounds,(mem<U>(actor,0x134)>>1)&7,weapon);
    }
    return Result::Wait;
@@ -321,6 +323,9 @@ Result tick507(P p,double t){
   if(flow.test==5){
    if(pending.mode!=Mode::cameraOnly)return stop("unsafe integration mode",t);
    flow.test=0; // Explicitly confirmed camera-only preview; never authorize a strike.
+  }
+  if(carrierMiss&&visual519&&!flow.test&&!stowAt524&&!held519&&ticket::token&&ticket::valid()){
+   native=false;record("[WFS][PDA-R3] verified cleanup, direct targeting");return Result::Enter;
   }
   if(!peakAt||(!(events&512)&&!lateProof524)||(flow.signal&&ui.peak!=id))return stop("handoff evidence missing",t);
   paint=ui.ack==id;native=false;record("[WFS][SUPPORT] REQUESTED one camera handoff");return Result::Enter;
